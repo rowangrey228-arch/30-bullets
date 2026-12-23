@@ -177,7 +177,8 @@ void main() {
     color = throughAir(color, 1.0 - shows, reach, ray);
   }
   shows = nothingLeft(shows);
-  if (!passed) front = vec4(color, shows);
-  light = vec4(color, shows);
-  distance_ = vec4(solid > 0.003 ? solidAt / solid : FARTHEST, 0.0, 0.0, 1.0);
+  const vec4 nothing = vec4(0.0, 0.0, 0.0, 1.0);
+  light = soundOr(vec4(color, shows), nothing);
+  front = passed ? soundOr(front, nothing) : light;
+  distance_ = soundOr(vec4(solid > 0.003 ? solidAt / solid : FARTHEST, 0.0, 0.0, 1.0), vec4(FARTHEST, 0.0, 0.0, 1.0));
 }

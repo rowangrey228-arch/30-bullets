@@ -44,12 +44,14 @@ void main() {
   vec3 before = backBefore * (ray + moved * around.z);
   vec2 was = before.xy / before.z / lens * 0.5 + 0.5;
   float fast = smoothstep(0.3, 2.5, length((was - uv) * size));
-  bool gone = known < 0.5 || before.z <= 0.0 || was != clamp(was, 0.0, 1.0);
+  vec4 memory = betweenPixels(earlier, was, vec2(textureSize(earlier, 0)));
+  // "Not a number" fails every comparison. If one ever gets into the picture, it's forgotten here instead of spreading.
+  bool kept = known > 0.5 && before.z > 0.0 && was == clamp(was, 0.0, 1.0) && dot(abs(memory), vec4(1.0)) < 1e6;
 
   vec4 old = average;
   float count = 0.0;
-  if (!gone) {
-    old = max(betweenPixels(earlier, was, vec2(textureSize(earlier, 0))), 0.0);
+  if (kept) {
+    old = max(memory, 0.0);
     count = min(textureLod(frames, was, 0.0).r, mix(LONG, SHORT, fast));
     // While flying, colors that can't be right here any more are pulled back to the usual ones.
     vec4 off = old - average;

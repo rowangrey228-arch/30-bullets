@@ -29,7 +29,7 @@ import toneShader from './shaders/tone.glsl?raw';
 const GALAXY_AWAY = 10;
 const CLOUDS_END = 0.41;      // deeper than this no clouds are drawn, because the mist around the camera hides them,
 const MIST_END = 0.70;        // and deeper than this the mist is gone too
-const ABOVE = 1.4;            // so high no cloud reaches, see ROOF in cloud-shape.glsl
+const ABOVE = 1.7;            // from this height on, no mist hides the clouds, see arriving in cloud-shape.glsl
 const TITLE_END = 0.24;       // deeper than this the sign is out of view
 const TITLE_RISES = 1;        // how far it has glided up at depth 0.1. After that it goes faster and faster
 

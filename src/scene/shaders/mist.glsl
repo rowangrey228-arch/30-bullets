@@ -41,5 +41,5 @@ void main() {
     mist.a *= shows;
     before = t;
   }
-  mist.a = nothingLeft(mist.a);
+  mist = soundOr(vec4(mist.rgb, nothingLeft(mist.a)), vec4(0.0, 0.0, 0.0, 1.0));
 }

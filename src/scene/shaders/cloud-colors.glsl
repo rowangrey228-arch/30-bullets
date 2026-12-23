@@ -19,3 +19,7 @@ float swellsAt(vec3 p) {
 
 // Where a ray stops, nothing is left to see. Even a hundredth of the moon would shine through as a ghost.
 float nothingLeft(float shows) { return max(shows - 0.01, 0.0) / 0.99; }
+
+// Some graphics cards make "not a number" out of a tiny mistake, and the blending would spread it over the whole
+// picture. Such a number fails every comparison. So this asks whether a color is right, not whether it's wrong.
+vec4 soundOr(vec4 color, vec4 instead) { return dot(abs(color), vec4(1.0)) < 1e6 ? color : instead; }

@@ -17,8 +17,8 @@ const FRAME = 1 / settings.motion.introSeconds / 60;   // how deep the camera ge
 /** How thick the mist is at a height. This is the shader's own function, read as JavaScript. */
 const mistAt = (() => {
   const numbers = [...shape.matchAll(/^const float (\w+) = (-?[\d.]+);/gm)].map(([, name, number]) => `const ${name} = ${number};`);
-  const functions = ['arriving', 'mistAt'].map((name) => new RegExp(`^float ${name}\\(.*?\\) \\{[^]*?^\\}`, 'm').exec(shape)[0])
-    .map((one) => one.replace('float ', 'function ').replace('vec3 p', 'p').replaceAll('float ', 'const '));
+  const functions = ['arriving', 'hiding', 'mistAt'].map((name) => new RegExp(`^float ${name}\\(.*?\\) \\{[^]*?^\\}`, 'm').exec(shape)[0])
+    .map((one) => one.replace('float ', 'function ').replace(/\((?:float|vec3) /, '(').replaceAll('float ', 'const '));
   return new Function('p', 'eye', 'goneFrom', `
     const smoothstep = (from, to, x) => { const s = Math.min(Math.max((x - from) / (to - from), 0), 1); return s * s * (3 - 2 * s); };
     const mix = (a, b, share) => a + (b - a) * share;

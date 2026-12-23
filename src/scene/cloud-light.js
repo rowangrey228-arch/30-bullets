@@ -31,7 +31,11 @@ const storeShader = `
   uniform sampler2D desk;
   uniform float row;
   out vec4 cell;
-  void main() { cell = texelFetch(desk, ivec2(gl_FragCoord.xy + vec2(0.0, row)), 0); }`;
+  void main() {
+    vec4 found = texelFetch(desk, ivec2(gl_FragCoord.xy + vec2(0.0, row)), 0);
+    // "Not a number" fails every comparison. One such cell would pass it on to all the others.
+    cell = dot(abs(found), vec4(1.0)) < 1e6 ? found : vec4(0.0);
+  }`;
 
 export class CloudLight {
   /** `shape` is a CloudShape: where there is cloud. */

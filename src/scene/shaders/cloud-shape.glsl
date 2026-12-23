@@ -47,16 +47,20 @@ float arriving() {
   return 1.0 - smoothstep(TOP + 0.1, TOP + 0.6, eye.y);
 }
 
+// The mist is just as thick as it takes to let the clouds, the sky and the moon go out slowly and evenly.
+// The thickest mist, 1, still lets 0.006 of them through.
+float hiding(float share) {
+  return log(max(1.0 - share, 0.006)) / log(0.006);
+}
+
 // There is no pattern in the mist, so nothing in it can flicker. While the camera is above the tops,
 // the mist lies between them. Under the tops it is the same in every direction and nobody sees through it,
 // until it dissolves and the view into space opens. So the deck is never seen from below.
 float mistAt(vec3 p) {
-  // In both lines the smoothstep says how much of the clouds, the sky and the moon still shows, so that they go
-  // out slowly and evenly. The mist is just as thick as that takes. The thickest still lets 0.006 of them through.
-  float between = log(max(smoothstep(TOP - 0.2, TOP + 0.35, p.y), 0.006)) / log(0.006);
-  float inside = log(max(smoothstep(TOP - 0.3, TOP + 0.25, eye.y), 0.006)) / log(0.006);
+  float between = 1.0 - smoothstep(TOP - 0.2, TOP + 0.35, p.y);
+  float inside = 1.0 - smoothstep(TOP - 0.3, TOP + 0.25, eye.y);
   float left = smoothstep(goneFrom.y, goneFrom.x, eye.y);
-  return MIST * mix(arriving() * between, 1.0, inside) * left * left * left;
+  return MIST * mix(arriving() * hiding(between), 1.0, hiding(inside)) * left * left * left;
 }
 
 float clearAround(vec3 p) {
