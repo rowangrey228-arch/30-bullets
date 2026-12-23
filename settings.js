@@ -153,9 +153,11 @@ export default {
 
   // ── FONTS ──────────────────────────────────────────────────────────────────
 
+  // These two fonts come with the site. To use others, pick them at
+  // fonts.google.com and write their names here exactly as Google does.
   fonts: {
-    headline: 'Sora',         // The big headline font.
-    body: 'Inter',            // Everything else.
+    headline: 'Archivo',      // The big headline font.
+    body: 'Hanken Grotesk',   // Everything else.
   },
 
 

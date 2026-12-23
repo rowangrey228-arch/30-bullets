@@ -1,0 +1,199 @@
+// Opens the finished page in a real browser and uses it like a visitor would.
+// Run `npm run build` first, then: node tests/browser/tool.check.js
+// It needs Playwright, which is not part of this project, so `npm test` skips it.
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { createHandler } from '../../server/handler.js';
+import { createLimits } from '../../server/limits.js';
+import { startSite } from '../../scripts/serve.js';
+import settings from '../../settings.js';
+import { startFakeClaude } from '../helpers/fake-claude.js';
+
+const { chromium } = createRequire(import.meta.url)('playwright');
+const { words, summarizer } = settings;
+const TEXT = 'Honey bees visit about two million flowers to make one pound of honey. '.repeat(8);
+
+const claude = await startFakeClaude();
+process.env.CLAUDE_API_URL = claude.url;
+process.env.ANTHROPIC_API_KEY = 'test-key';
+
+// Every check starts with a new day's worth of summaries.
+const noCache = { get: async () => null, set: async () => {} };
+let limits;
+const site = await startSite({
+  handle: createHandler({ limits: { forVisitor: (request) => limits.forVisitor(request) } }),
+});
+const browser = await chromium.launch();
+
+let failed = 0;
+async function check(name, work, { width = 390, height = 844, allow = /^$/ } = {}) {
+  limits = createLimits({ cache: noCache });
+  const context = await browser.newContext({
+    viewport: { width, height }, permissions: ['clipboard-read', 'clipboard-write'], reducedMotion: 'reduce',
+  });
+  const page = await context.newPage();
+  const complaints = [];
+  page.on('console', (message) => { if (message.type() === 'error' && !allow.test(message.text())) complaints.push(message.text()); });
+  page.on('pageerror', (error) => complaints.push(error.message));
+  claude.setReplies(['honey-bees']);
+  try {
+    await page.goto(site.url);
+    await work(page);
+    assert.deepEqual(complaints, []);
+    console.log(`pass  ${name}`);
+  } catch (error) {
+    failed += 1;
+    console.log(`FAIL  ${name}\n      ${error.message.split('\n').slice(0, 8).join('\n      ')}\n      ${complaints.join('\n      ')}`);
+  } finally {
+    await context.close();
+  }
+}
+
+const go = (page) => page.getByRole('button', { name: words.button }).click();
+const problem = (page) => page.getByRole('alert').textContent();
+
+await check('pasted text becomes a title, 30 bullets, a source and a count', async (page) => {
+  await page.getByLabel(words.boxLabel).fill(TEXT);
+  await go(page);
+  await page.locator('#bullets li').first().waitFor();
+  assert.equal(await page.locator('#bullets li').count(), 30);
+  assert.ok((await page.locator('#summary-title').textContent()).length > 3);
+  assert.equal(await page.locator('#source').textContent(), words.pastedText);
+  assert.match(await page.locator('#left').textContent(), /^\d+ left today$/);
+  assert.equal(await page.locator('#status').textContent(), '');
+});
+
+await check('Copy puts the title, every bullet and nothing else on the clipboard', async (page) => {
+  await page.getByLabel(words.boxLabel).fill(TEXT);
+  await go(page);
+  await page.getByRole('button', { name: words.copy, exact: true }).click();
+  await page.getByRole('button', { name: words.copied }).waitFor();
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  assert.equal(copied.split('\n').filter((line) => line.startsWith('- ')).length, 30);
+  assert.ok(copied.startsWith(await page.locator('#summary-title').textContent()));
+});
+
+await check('if copying is not allowed, it says what to do', async (page) => {
+  await page.evaluate(() => { navigator.clipboard.writeText = async () => { throw new Error('no'); }; });
+  await page.getByLabel(words.boxLabel).fill(TEXT);
+  await go(page);
+  await page.getByRole('button', { name: words.copy, exact: true }).click();
+  await page.getByRole('button', { name: words.copyFailed }).waitFor();
+});
+
+await check('a problem that pasting solves selects what is in the box', async (page) => {
+  await page.getByLabel(words.boxLabel).fill('http://192.168.1.1/admin');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.querySelector('#problem').textContent);
+  assert.equal(await problem(page), words.errors.private_address);
+  const box = await page.evaluate(() => {
+    const { activeElement: el } = document;
+    return { id: el.id, all: el.selectionStart === 0 && el.selectionEnd === el.value.length };
+  });
+  assert.deepEqual(box, { id: 'input', all: true });
+});
+
+await check('Stop ends the work and the box is ready again', async (page) => {
+  claude.setReplies([{ content: [], ending: 'silent' }]);
+  await page.getByLabel(words.boxLabel).fill(TEXT);
+  await go(page);
+  await page.getByText(words.writing).waitFor();
+  const before = claude.requests.at(-1);
+  await page.getByRole('button', { name: words.stop }).click();
+  await page.getByRole('button', { name: words.button }).waitFor();
+  assert.equal(await problem(page), '');
+  assert.equal(await page.getByLabel(words.boxLabel).inputValue(), TEXT);
+  for (let i = 0; i < 50 && !before.hungUp; i += 1) await new Promise((next) => setTimeout(next, 40));
+  assert.ok(before.hungUp, 'the request to Claude went on');
+});
+
+await check('an empty box and a text over the limit are explained at once', async (page) => {
+  const asked = claude.requests.length;
+  await go(page);
+  assert.equal(await problem(page), words.errors.empty);
+  await page.getByLabel(words.boxLabel).fill('a '.repeat(summarizer.longestText));
+  await go(page);
+  assert.match(await problem(page), /600,000 characters/);
+  assert.equal(claude.requests.length, asked);
+});
+
+await check('Enter starts a new line in a text, and Ctrl+Enter sends it', async (page) => {
+  const box = page.getByLabel(words.boxLabel);
+  await box.fill(TEXT);
+  await box.press('End');
+  await box.press('Enter');
+  assert.ok((await box.inputValue()).includes('\n'));
+  await box.press('Control+Enter');
+  await page.locator('#bullets li').first().waitFor();
+});
+
+await check('"Summarize something else" empties the box and stays with the tool', async (page) => {
+  await page.getByLabel(words.boxLabel).fill(TEXT);
+  await go(page);
+  await page.getByRole('button', { name: words.another }).click();
+  assert.equal(await page.getByLabel(words.boxLabel).inputValue(), '');
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'input');
+  assert.ok(await page.locator('#summary').isHidden());
+  assert.ok(await page.getByLabel(words.boxLabel).isVisible());
+});
+
+await check('near misses and notes are shown honestly', async (page) => {
+  claude.setReplies(['honey-bees-27']);
+  await page.getByLabel(words.boxLabel).fill(TEXT);
+  await go(page);
+  await page.locator('#bullets li').first().waitFor();
+  assert.equal(await page.locator('#note').textContent(), 'Claude gave 27 points this time, not 30.');
+  await page.getByRole('button', { name: words.another }).click();
+  claude.setReplies(['library-hours']);
+  await page.getByLabel(words.boxLabel).fill(TEXT);
+  await go(page);
+  await page.locator('#bullets li').first().waitFor();
+  assert.ok((await page.locator('#note').textContent()).length > 10);
+});
+
+await check('HTML in an answer is shown as plain text', async (page) => {
+  const bad = '<img src=x onerror="document.title=\'hacked\'">';
+  claude.setReplies([{ content: [{ type: 'text', text: `${bad}\n${Array.from({ length: 30 }, (_, i) => `- ${i} ${bad}`).join('\n')}` }] }]);
+  await page.getByLabel(words.boxLabel).fill(TEXT);
+  await go(page);
+  await page.locator('#bullets li').first().waitFor();
+  assert.equal(await page.locator('#summary img').count(), 0);
+  assert.ok((await page.locator('#bullets li').first().textContent()).includes(bad));
+  assert.notEqual(await page.title(), 'hacked');
+});
+
+await check('when the connection is lost, it says so', async (page) => {
+  await page.getByLabel(words.boxLabel).fill(TEXT);
+  await page.context().setOffline(true);
+  await go(page);
+  await page.waitForFunction(() => document.querySelector('#problem').textContent);
+  assert.equal(await problem(page), words.errors.offline);
+}, { allow: /ERR_INTERNET_DISCONNECTED/ });
+
+await check('after the last summary of the day, it says to come back tomorrow', async (page) => {
+  for (let i = 0; i < summarizer.perVisitorPerDay; i += 1) {
+    await page.evaluate((input) => fetch('/api/summarize', {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ input }),
+    }).then((response) => response.text()), TEXT);
+  }
+  await page.getByLabel(words.boxLabel).fill(TEXT);
+  await go(page);
+  await page.waitForFunction(() => document.querySelector('#problem').textContent);
+  assert.equal(await problem(page), `You've used all ${summarizer.perVisitorPerDay} summaries for today. Come back tomorrow.`);
+}, { allow: /429/ });
+
+for (const width of [320, 390, 768, 1440]) {
+  await check(`nothing sticks out sideways at ${width} pixels`, async (page) => {
+    await page.getByLabel(words.boxLabel).fill(TEXT);
+    await go(page);
+    await page.locator('#bullets li').first().waitFor();
+    const extra = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    assert.equal(extra, 0);
+  }, { width });
+}
+
+await browser.close();
+await site.close();
+await claude.close();
+console.log(failed ? `\n${failed} failed` : '\nAll passed');
+process.exitCode = failed ? 1 : 0;
