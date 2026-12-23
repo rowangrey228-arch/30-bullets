@@ -6,8 +6,9 @@ const float THICKNESS = 26.0;  // how quickly a cloud hides what is behind it, f
 
 // The less light is left, the more often the cloud has scattered it, and the bluer it is:
 // silver where it's bright, and the color of the shade where it's dark. 1 is as bright as the moonlight itself.
-vec3 tinted(float light) {
-  return light * mix(sunlight, shadeHigh * (sunlight.g / shadeHigh.g), 1.2 * exp(-1.8 * light));
+// `always` is how much of the blue stays in the brightest light.
+vec3 tinted(float light, float always) {
+  return light * mix(sunlight, shadeHigh * (sunlight.g / shadeHigh.g), mix(1.2 * exp(-1.8 * light), 1.0, always));
 }
 
 // Large soft patches in which clouds and mist are a little lighter or darker.

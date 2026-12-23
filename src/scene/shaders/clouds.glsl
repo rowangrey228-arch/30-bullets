@@ -36,7 +36,7 @@ const vec3 STOPS = vec3(26.0, 9.0, 2.5);     // how quickly the cloud stops it,
 const vec3 KEEPS = vec3(0.60, 0.20, 0.10);   // how much it keeps its direction (0 = not at all, 1 = fully),
 const vec3 COUNTS = vec3(0.12, 0.22, 0.06);  // and how much of it there is
 const float SKYLIGHT = 0.10;   // how much light the clouds get from the sky, compared with the moonlight,
-const float LEAST = 0.04;      // and how much is left in the deepest folds, where it only comes from other clouds
+const float LEAST = 0.055;     // and how much is left in the deepest folds, where it only comes from other clouds
 const float FOLDS = 0.05;      // how much light is left in the folds between the billows,
 const float TOPS = 1.25;       // and how much falls on top of them
 const float HAZE = 0.026;      // how quickly the air hides what is far away
@@ -89,7 +89,7 @@ vec3 lightAt(vec3 p, vec3 ray, float t, float blur, vec3 onward, float open) {
   if (straight.x + straight.y + straight.z > 0.0) straight *= exp(-STOPS * closeBy(p, reach, blur));
   float sky = textureLod(lit, inBlock(p + ray * 0.25), 0.0).g;
   float light = straight.x + straight.y + straight.z + SKYLIGHT * sky * sky;
-  return tinted(LEAST + light * mix(FOLDS, TOPS, open) * swellsAt(p));
+  return tinted(LEAST + light * mix(FOLDS, TOPS, open) * swellsAt(p), 0.0);
 }
 
 // The steps of a ray get longer with the distance. `n` counts them, also in parts.
