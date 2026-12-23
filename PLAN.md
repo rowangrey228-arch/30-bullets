@@ -1,0 +1,70 @@
+# Plan
+
+A short plan for building the site in `BUILD.md`. Choices and their reasons are in `DECISIONS.md`.
+
+## Shape
+
+```
+visitor → page (src/) → POST /api/summarize → server/handler.js
+                                                 ├─ server/limits.js     daily limits
+                                                 ├─ server/reader/       input → plain text (Gemini for YouTube)
+                                                 └─ server/writer/       plain text → 30 bullets (Claude)
+```
+
+- `settings.js` holds everything the owner may change. The page and the server both read it.
+- `SUMMARIZER.md` is sent to Claude word for word as the system prompt.
+- The page works without the 3D background. The background only listens to the tool.
+
+## Order
+
+1. Summarizer first: Reader and Writer in parallel, then joined behind a plain page, tested and pushed.
+2. Quality test in parallel with the design: one subagent follows `SUMMARIZER.md` on real text, the Fact-checker grades every bullet.
+3. Designer: clouds, dive, change, galaxy, frosted panel.
+4. Tester tries to break all of it. Fix, then test again until clean.
+5. README, final checks, push.
+
+## Contracts
+
+**`readSource(input, options)`** in `server/reader/index.js`
+
+```js
+readSource(input, {
+  onStage,      // (stage) => void, called with 'reading' or 'watching'
+  signal,       // AbortSignal
+  dispatcher,   // only for tests: another way to reach the internet
+}) → Promise<{
+  kind,         // 'text' | 'article' | 'wikipedia' | 'pdf' | 'youtube' | 'document'
+  title,        // string or null
+  text,         // plain text, never shortened
+  url,          // the real page after all redirects, or null for pasted text
+}>
+```
+
+Any problem throws `new SiteError(code)` with a code from `words.errors` in `settings.js`.
+
+**`writeSummary(source, options)`** in `server/writer/index.js`
+
+```js
+writeSummary({ title, text }, {
+  onStage,      // (stage) => void, called with 'writing' or 'checking'
+  signal,
+}) → Promise<{
+  title,        // string
+  bullets,      // string[]
+  note,         // the text after "Note:", or null
+  complete,     // true when there are 30 bullets, or a note explains why not
+}>
+```
+
+**`POST /api/summarize`** takes `{ "input": string, "fileName"?: string }`. With `fileName`, `input` is the text of a PDF the visitor chose, already read in their browser. The answer is one JSON object per line:
+
+```
+{"type":"stage","stage":"reading"}      also "watching", "writing", "checking"
+{"type":"ping"}                         keeps slow connections open
+{"type":"result","title":…,"bullets":[…],"note":…,"complete":true,"source":{"kind":…,"url":…},"left":9}
+{"type":"error","code":…,"message":…,"pasteInstead":true}
+```
+
+## Testing without keys
+
+`tests/helpers/fake-claude.js` and `tests/helpers/fake-gemini.js` are small servers on this computer that answer like the real ones, using saved sample replies from `tests/replies/`. `CLAUDE_API_URL` and `GEMINI_API_URL` point the site at them. No test ever calls a paid service.
