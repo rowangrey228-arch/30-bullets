@@ -19,7 +19,8 @@ const float FINE = 0.46;    // and the finest detail after this one
 const float ROUGH = 0.36;   // the billows change the big shapes by at most this much
 const float MIST = 0.045;   // how thick the mist is through which the camera flies
 
-float standsOut;            // cloudAt says here whether a point lies in a fold between the billows (0) or on top of one (1)
+float within;               // cloudAt says here how deep a point lies in a cloud, or below 0 about how far away the next cloud is,
+float standsOut;            // and whether a point lies in a fold between the billows (0) or on top of one (1)
 
 // The clouds make room for the camera: 1 on its way down, 0 well beside it.
 float onTheWay(vec3 p, float swells) {
@@ -50,6 +51,7 @@ float clearAround(vec3 p) {
 float cloudAt(vec3 p, float blur, int detail) {
   standsOut = 0.5;
   vec4 m = massAt(p);
+  within = m.r;
   if (m.r < -ROUGH) return 0.0;
   float room = onTheWay(p, m.a);
   float depth = m.r - max(room, inTheGap(p, m.a)) * 1.1;
@@ -80,6 +82,7 @@ float cloudAt(vec3 p, float blur, int detail) {
       }
     }
   }
+  within = depth;
   float dense = smoothstep(0.0, soft, depth) * mix(0.45, 1.0, smoothstep(0.1, 0.6, wisps));
   // Where the camera passes, mist is left of the clouds: thin between their tops, thicker near their undersides.
   float misty = 0.35 + 0.5 * smoothstep(0.35, 0.0, abs(p.y - 1.35)) + 1.2 * smoothstep(0.4, 0.0, abs(p.y + 0.02));

@@ -18,6 +18,7 @@ uniform vec2 lens;
 uniform vec2 pixels;
 uniform vec2 nudge;         // moves the rays by less than a pixel, differently every frame
 uniform vec2 finest;        // size of a finished pixel at distance 1, and what movement adds to it
+uniform sampler2D grains;   // an even grain without any order, see grain.js
 uniform float turn;         // from 0 to 1, new in every frame, so the grain differs every frame
 uniform int steps;          // how many steps a ray may take
 uniform vec3 sunlight;
@@ -54,14 +55,15 @@ vec3 inBlock(vec3 p) {
   return vec3(0.5 + 0.5 * p.x / (block.y * away + block.z), (p.y - FLOOR) / (ROOF - FLOOR), log(1.0 + away / NEARNESS) * block.w);
 }
 
+// Moves the steps of every ray. In a regular pattern, what is left of it would look like dots and stripes.
 float grain(vec2 at) {
-  return fract(52.9829189 * fract(dot(at, vec2(0.06711056, 0.00583715))) + turn);
+  return fract(texelFetch(grains, ivec2(at) % textureSize(grains, 0), 0).r + turn);
 }
 
 // How much cloud lies between a point and the moon, close to the point. The block knows the rest.
 // Three looks are enough, because they move in every frame. If they stood still, every edge would throw three shadows.
+float j;
 float closeBy(vec3 p, float reach, float blur) {
-  float j = fract(grain(gl_FragCoord.xy) * 5.0 + 0.3);
   return reach * (0.14 * cloudAt(p + sun * reach * 0.14 * j, blur, 2)
                 + 0.30 * cloudAt(p + sun * reach * (0.14 + 0.30 * j), blur + 0.5, 2)
                 + 0.56 * cloudAt(p + sun * reach * (0.44 + 0.56 * j), blur + 1.0, 1));
@@ -132,8 +134,10 @@ void main() {
 
   // In clear air and in mist all steps stand on one ladder, and the grain moves the whole ladder by up to
   // one step. So the steps of all frames together leave no gaps and show no rings.
+  float random = grain(gl_FragCoord.xy);
+  j = fract(random * 3.0 + 0.3);
   float n = stepsUntil(start), last = stepsUntil(end);
-  n += max(1.0, (last - n) / (ON_THE_WAY * float(steps))) * grain(gl_FragCoord.xy);
+  n += max(1.0, (last - n) / (ON_THE_WAY * float(steps))) * random;
   float t = distanceAfter(n), before = t, denseBefore = 0.0, size = 0.0;
   vec3 lightBefore = vec3(0.0);
   for (int i = 0; i < 200; i++) {
@@ -144,27 +148,30 @@ void main() {
     }
     vec3 p = eye + ray * t;
     // The fewer steps are left, the wider they get. So every ray gets to the end, and no cloud is missing.
-    float wide = max(1.0, (last - n) / (ON_THE_WAY * float(steps - i)));
+    float wide = max(1.0, (last - stepsUntil(t)) / (ON_THE_WAY * float(steps - i)));
     float rung = (SHORTEST + LONGER * t) * wide;
     if (size == 0.0) {
       float skip = floor(stepsUntil(t + clearAround(p)) - n);
       if (skip > wide) { before = t; denseBefore = 0.0; n += skip; t = distanceAfter(n); continue; }
     }
     float blur = log2((max(t, 0.01) * finest.x + finest.y) * float(textureSize(shapes, 0).x) / TILE);
-    float dense = cloudAt(p, blur, 2);
-    if (dense > THIN && size == 0.0) {
-      // The ray has just run into a cloud. Go back and look for its edge in small steps.
-      size = max((t - before) * 0.25, rung * 0.1);
-      if (t > before) { t = before + size; continue; }
+    float dense = cloudAt(p, blur, 2), deep = within;
+    float thick = 0.5 * (dense + denseBefore) * (t - before) * THICKNESS;
+    if (thick > 1.0 && t - before > rung * 0.1) {
+      // Too much cloud for one step: its edge and its light would be missed. Go back and take a shorter one.
+      size = max((t - before) * clamp(0.6 / thick, 0.2, 0.6), rung * 0.1);
+      t = before + size;
+      continue;
     }
     if (dense + denseBefore > 0.0) {
+      // The light at the very edge counts too. Otherwise the first step inside would decide how bright a cloud is.
+      if (denseBefore == 0.0) lightBefore = lightAt(eye + ray * before, ray, before, blur, onward);
       vec3 here = dense > 0.0 ? lightAt(p, ray, t, blur, onward) : lightBefore;
-      // Between two steps the cloud and its light change evenly. What the nearer half hides counts less of the farther half.
-      float thick = 0.5 * (dense + denseBefore) * (t - before) * THICKNESS;
+      // Between two steps, the light and what shows through fade by the same share on every bit of the way.
+      vec3 fades = thick + log(max(lightBefore, 1e-5) / max(here, 1e-5));
+      fades = mix(fades, vec3(0.002), lessThan(abs(fades), vec3(0.002)));
+      color += shows * thick * lightBefore * (1.0 - exp(-fades)) / fades;
       float gone = 1.0 - exp(-thick);
-      float later = thick > 0.001 ? gone / thick - (1.0 - gone) : 0.5 * gone;
-      float a = (gone - later) * denseBefore, b = later * dense;
-      color += shows * gone * (a * lightBefore + b * here) / max(a + b, 1e-6);
       reach += shows * gone * mix(before, t, 0.5);
       seen += shows * gone;
       shows *= 1.0 - gone;
@@ -172,8 +179,10 @@ void main() {
     }
     before = t;
     denseBefore = dense;
-    if (dense > THIN) size = clamp(0.7 / (THICKNESS * dense), rung * 0.1, rung);
-    else if (size > 0.0) size = size < rung ? size * 1.7 : 0.0;
+    // The closer the edge of a cloud, the shorter the steps. So every ray finds the same edge, and none misses a thin piece.
+    // The thicker the cloud, the shorter too. Far away from all edges the ray goes back onto the ladder.
+    size = min(abs(deep), 0.9 / (THICKNESS * max(dense, 0.001))) * (0.5 + 0.4 * random);
+    size = dense > THIN || size < rung ? clamp(size, rung * 0.1, rung) : 0.0;
     if (size > 0.0) t += size;
     else { n += floor(stepsUntil(t) - n + 0.01) + wide; t = distanceAfter(n); }
   }
