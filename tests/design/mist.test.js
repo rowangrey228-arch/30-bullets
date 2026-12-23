@@ -22,7 +22,7 @@ const mistAt = (() => {
   return new Function('p', 'eye', 'goneFrom', `
     const smoothstep = (from, to, x) => { const s = Math.min(Math.max((x - from) / (to - from), 0), 1); return s * s * (3 - 2 * s); };
     const mix = (a, b, share) => a + (b - a) * share;
-    const { min, max, pow, exp } = Math;
+    const { min, max, pow, exp, log } = Math;
     ${numbers.join('\n')}
     ${functions.join('\n')}
     return mistAt(p);`);
