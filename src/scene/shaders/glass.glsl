@@ -13,8 +13,8 @@ const float GLASS_THICK = 0.08;
 const float GLASS_ROUND = 0.03;  // the corners
 const float GLASS_EDGE = 0.030;  // how wide the polished edge looks from the front
 const vec3 GLASS_LETS = vec3(0.53, 0.57, 0.58);     // how much light comes through
-const vec3 GLASS_MILKY = vec3(0.049, 0.0525, 0.058); // how much of the light of the letters it shows everywhere
-const vec3 GLASS_GREEN = vec3(0.46, 0.76, 0.68);    // the color in the depth of its edges
+const vec3 GLASS_MILKY = vec3(0.0415, 0.0445, 0.049); // how much of the light of the letters it shows everywhere
+const vec3 GLASS_GREEN = vec3(0.58, 0.76, 0.70);    // the color in the depth of its edges
 
 // How far a spot is outside the panel, or inside if it is negative.
 float glassOutline(vec2 p) {
@@ -28,8 +28,8 @@ vec3 throughGlass(vec3 ray) {
   vec2 place = at.xy / max(at.z, 0.1) / lens * 0.5 + 0.5;
   vec4 soft = soften(glassSoft, place, vec2(textureSize(glassSoft, 0)));
   vec4 softer = soften(glassSofter, place, vec2(textureSize(glassSofter, 0)));
-  vec3 light = mix(soft.rgb / soft.a, softer.rgb / softer.a, 0.6) * GLASS_LETS;
-  return light / (1.0 + 1.6 * light.g);   // even the moon only makes it glow softly, so that the letters stay clear
+  vec3 light = mix(soft.rgb / soft.a, softer.rgb / softer.a, 0.1) * GLASS_LETS;
+  return light / (1.0 + 0.8 * light.g);   // even beside the moon the letters stay clear
 }
 
 vec3 withGlass(vec3 behind, vec2 spot) {
@@ -50,8 +50,6 @@ vec3 withGlass(vec3 behind, vec2 spot) {
   float around = textureLod(titleLight, (p + glassAt) / titleLightSize + 0.5, 0.0).r;
   vec3 milk = titleGlow * GLASS_MILKY * (1.0 + 2.0 * around) + signLight(p + glassAt) * 0.055;
   vec3 light = through + milk * glassMilk;
-  // Close to its edges some of that light gets lost in the glass.
-  light *= 1.0 - vec3(0.32, 0.24, 0.26) * exp(min(front, 0.0) / 0.16);
 
   // The polished edge: green, as in every thick glass, with a bright line where it catches the moon or the sky.
   vec2 q = abs(p) - glassHalf;
@@ -64,7 +62,7 @@ vec3 withGlass(vec3 behind, vec2 spot) {
   vec3 shine = deep + sunlight * vec3(0.80, 1.0, 0.95) * (0.05 + 0.10 * max(outward.y, 0.0) + 0.7 * toMoon * toMoon);
   light = mix(light, mix(deep, shine, line), edge);
   // Its side, which shows when one looks up at it from below.
-  light = mix(light, through * GLASS_GREEN * 0.6, clamp(0.5 + front / pixel, 0.0, 1.0));
+  light = mix(light, (through + sunlight * 0.25) * GLASS_GREEN, clamp(0.5 + front / pixel, 0.0, 1.0));
 
   return mix(behind, light, shown);
 }
