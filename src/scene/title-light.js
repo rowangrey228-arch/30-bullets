@@ -1,6 +1,6 @@
 // The light of the glowing letters, worked out once for their exact shape: how much
-// of it hangs in the cold air around them (red), and how much falls on the glass
-// behind them (green). Both spread in soft circles, from tight and strong to wide and faint.
+// of it hangs in the cold air around them (red), and how much falls on their own
+// sides (green). Both spread in soft circles, from tight and strong to wide and faint.
 import { DataTexture, DataUtils, HalfFloatType, LinearFilter, RGFormat } from 'three';
 
 const FAR = 3.4;          // how far the light is followed, in letter heights
@@ -10,7 +10,7 @@ const SOFT = 1.7;         // how wide the smallest circle is, in pixels. Every n
 
 // How the light divides among the circles, from the smallest to the widest.
 const AIR = [0.32, 0.24, 0.17, 0.12, 0.09, 0.06];
-const GLASS = [0.44, 0.27, 0.16, 0.08, 0.035, 0.015];
+const SIDES = [0.44, 0.27, 0.16, 0.08, 0.035, 0.015];
 
 /** `ink` is a picture of what shines, from 0 to 1, with `unit` pixels in a letter height. */
 export function lightAround({ ink, width, height, unit }) {
@@ -33,7 +33,7 @@ export function lightAround({ ink, width, height, unit }) {
 
   const circles = [];
   for (let last = lamp; circles.length < AIR.length; last = half(circles.at(-1))) circles.push(blur(last));
-  const [air, glass] = [AIR, GLASS].map((shares) => circles.reduceRight((wider, circle, i) => {
+  const [air, sides] = [AIR, SIDES].map((shares) => circles.reduceRight((wider, circle, i) => {
     const sum = wider ? twice(wider) : picture(circle.width, circle.height);
     for (let k = 0; k < sum.data.length; k += 1) sum.data[k] += circle.data[k] * shares[i];
     return sum;
@@ -48,7 +48,7 @@ export function lightAround({ ink, width, height, unit }) {
     const fade = edge < 1 ? edge * edge * (3 - 2 * edge) : 1;
     const at = ((lamp.height - 1 - y) * lamp.width + x) * 2;
     light[at] = DataUtils.toHalfFloat(air.data[i] * fade);
-    light[at + 1] = DataUtils.toHalfFloat(glass.data[i] * fade);
+    light[at + 1] = DataUtils.toHalfFloat(sides.data[i] * fade);
   }
   const texture = new DataTexture(light, lamp.width, lamp.height, RGFormat, HalfFloatType);
   texture.magFilter = LinearFilter;

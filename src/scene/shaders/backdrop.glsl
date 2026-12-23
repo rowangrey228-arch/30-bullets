@@ -1,4 +1,4 @@
-// Puts everything behind the stars together: sky, space, clouds, glass and title.
+// Puts everything behind the stars together: sky, space, clouds and title.
 precision highp float;
 
 in vec2 uv;
@@ -21,7 +21,6 @@ uniform sampler2D mist;           // around the camera, in front of everything
 #include night-stars
 #include soften
 #include title
-#include glass
 #endif
 
 float grain(vec2 at) {
@@ -49,11 +48,10 @@ void main() {
   vec2 moon = moonAt / lens * 0.5 + 0.5;
   light += moonGlare(screen.xy) * soften(clouds, moon, cloudPixels).a * textureLod(mist, moon, 0.0).a * day;
   if (titleShown > 0.0) {
-    // Take the nearer clouds off, set the glass and the letters behind them, and put them back.
+    // Take the nearer clouds off, set the letters behind them, and put them back.
     vec4 near = soften(cloudsInFront, uv, cloudPixels);
     vec3 behind = max(light - near.rgb, 0.0) / max(near.a, 0.02);
-    vec2 spot = uv * 2.0 - 1.0;
-    light = mix(light, withTitle(withGlass(behind, spot), spot) * near.a + near.rgb, smoothstep(0.02, 0.06, near.a));
+    light = mix(light, withTitle(behind, uv * 2.0 - 1.0) * near.a + near.rgb, smoothstep(0.02, 0.06, near.a));
   }
 #endif
   color = vec4(toScreen(light) + (grain(gl_FragCoord.xy) - 0.5) / 255.0, 1.0);

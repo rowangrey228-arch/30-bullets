@@ -1,5 +1,5 @@
 // Hangs the sign in the night sky, in the middle of the first view: the site's name
-// in softly glowing letters, and the short line that glows in the glass under it.
+// in softly glowing letters, and the short line that glows under it.
 import { Vector2, Vector3 } from 'three';
 import settings from '../../settings.js';
 import { cameraAt } from './camera.js';

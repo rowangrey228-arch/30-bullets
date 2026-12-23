@@ -1,8 +1,8 @@
 // The site's name in solid letters of frosted white acrylic with a dim light inside, and
-// the small line that glows in the glass under it. The picture from letters.js says exactly
+// the small line that glows under it. The picture from letters.js says exactly
 // how far every spot is from an edge, so the edges are smooth at every size.
 uniform sampler2D letters;       // red = any ink, green = how far inside a solid letter, in letter heights. Outside is negative
-uniform sampler2D titleLight;    // red = their light in the air around them, green = on the glass behind them
+uniform sampler2D titleLight;    // red = their light in the air around them, green = on their own sides
 uniform vec2 titleLightSize;     // of that picture, in letter heights
 uniform vec3 titleAt;            // the middle of their front
 uniform vec2 titleSize;          // of the picture of the letters, in letter heights
@@ -14,16 +14,11 @@ uniform vec3 shadeHigh;
 uniform vec3 shadeLow;
 
 const float DEEP = 0.10;            // how thick the letters are, in letter heights
-const float PRINT = DEEP + 0.045;   // how far behind their front the glass is, which carries the small line
+const float LINE = DEEP + 0.045;    // how far behind their front the small line hangs
 const float MIST = 0.16;            // how much of their light hangs in the air
 
 vec2 letterAt(vec2 p) {
   return textureLod(letters, p / titleSize + 0.5, 0.0).rg;
-}
-
-// The light of the letters on the panel of glass, as a white surface would show it there.
-vec3 signLight(vec2 p) {
-  return titleGlow * 1.3 * textureLod(titleLight, p / titleLightSize + 0.5, 0.0).g;
 }
 
 vec2 outwardAt(vec2 p) {
@@ -47,7 +42,7 @@ vec3 withLetters(vec3 behind, vec2 p, vec2 slope, vec2 stepX, vec2 stepY) {
 
   float inside = letterAt(p).g;
   if (inside < -length(slope) * DEEP - pixel) {
-    vec2 at = p + slope * PRINT;
+    vec2 at = p + slope * LINE;
     if (letterAt(at).r == 0.0 || letterAt(at).g > -0.2) return behind;
     float ink = 0.0;
     for (int i = 0; i < 4; i++) ink += 0.25 * letterAt(at + (float(i & 1) - 0.5) * 0.5 * stepX + (float(i >> 1) - 0.5) * 0.5 * stepY).r;
@@ -73,9 +68,9 @@ vec3 withLetters(vec3 behind, vec2 p, vec2 slope, vec2 stepX, vec2 stepY) {
   if (solid > 0.0) {
     vec2 at = p + slope * met;
     vec2 outward = outwardAt(at);
-    float glass = textureLod(titleLight, (at + outward * 0.05) / titleLightSize + 0.5, 0.0).g;
-    // Some light comes through the acrylic, some back from the bright glass. The moon adds very little.
-    vec3 side = titleGlow * (0.13 + 0.10 * exp(-met / 0.02) + 0.28 * glass * met / DEEP);
+    float others = textureLod(titleLight, (at + outward * 0.05) / titleLightSize + 0.5, 0.0).g;
+    // Some light comes through the acrylic, some from the letters around it. The moon adds very little.
+    vec3 side = titleGlow * (0.13 + 0.10 * exp(-met / 0.02) + 0.28 * others * met / DEEP);
     side += 0.8 * (sunlight * max(dot(outward, sun.xy), 0.0) + mix(shadeLow, shadeHigh, outward.y * 0.5 + 0.5));
     behind = cover(behind, side, solid);
   }

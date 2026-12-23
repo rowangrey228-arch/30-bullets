@@ -1,4 +1,4 @@
-// The whole background: sky, clouds, glass, title, galaxy and stars. The page calls
+// The whole background: sky, clouds, title, galaxy and stars. The page calls
 // `draw` for every frame and says how deep the camera is.
 import { DataTexture, MathUtils, Matrix3, Vector2, Vector3, Vector4, WebGLRenderer } from 'three';
 import settings from '../../settings.js';
@@ -9,7 +9,6 @@ import { Clouds } from './clouds.js';
 import { lightFor } from './colors.js';
 import { galaxy as galaxyColors } from './galaxy-colors.js';
 import { GalaxyPainter, turnGalaxy } from './galaxy.js';
-import { Glass } from './glass.js';
 import { placeMoon } from './moon-place.js';
 import { paintMoon } from './moon.js';
 import { makeNoise } from './noise.js';
@@ -19,7 +18,6 @@ import { makeSky } from './sky.js';
 import { Stars } from './stars.js';
 import { Title } from './title.js';
 import backdropShader from './shaders/backdrop.glsl?raw';
-import glassShader from './shaders/glass.glsl?raw';
 import moonShader from './shaders/moon.glsl?raw';
 import nightStarsShader from './shaders/night-stars.glsl?raw';
 import skyShader from './shaders/sky.glsl?raw';
@@ -41,7 +39,7 @@ noClouds.needsUpdate = true;
 
 const backdropWithParts = Object.entries({
   space: spaceShader, tone: toneShader, sky: skyShader, moon: moonShader, 'night-stars': nightStarsShader,
-  soften: softenShader, title: titleShader, glass: glassShader,
+  soften: softenShader, title: titleShader,
 }).reduce((whole, [name, part]) => whole.replace(`#include ${name}\n`, () => `${part}\n`), backdropShader);
 
 /**
@@ -88,7 +86,6 @@ export async function startScene(canvas, { level, titleStyle }) {
 
   let clouds = null;
   let title = null;
-  let glass = null;
   let withSky = null;
   if (titleStyle) {
     title = new Title(titleStyle);
@@ -103,15 +100,13 @@ export async function startScene(canvas, { level, titleStyle }) {
       ...await paintMoon(renderer),
       ...title.uniforms,
     });
-    glass = new Glass(shared);
-    Object.assign(shared, glass.uniforms);
     const shape = new CloudShape({ shapes });
     clouds = new Clouds(shared, shape, new CloudLight(shared, shape));
     withSky = backdrop({ SKY: 1 });
   }
   const onlySpace = backdrop({});
   const stars = new Stars(shared, settings.motion.stars);
-  await Promise.all([painter, title, clouds, glass, withSky, onlySpace, stars].map((part) => part?.prepare(renderer)));
+  await Promise.all([painter, title, clouds, withSky, onlySpace, stars].map((part) => part?.prepare(renderer)));
 
   let place;
   let moon;
@@ -139,7 +134,6 @@ export async function startScene(canvas, { level, titleStyle }) {
     shared.moonPlace.value.set(...moon.direction, moon.radius);
     shared.moonRadius.value = moon.radius;
     title.setSize(width, height, finest());
-    glass.setSize(width, height);
     clouds.setSize(width, height);
   }
 
@@ -190,7 +184,6 @@ export async function startScene(canvas, { level, titleStyle }) {
         shared.titleAt.value.y = title.height + TITLE_RISES * (depth / 0.1) ** 2;
         shared.titleShown.value = 1 - MathUtils.smoothstep(depth, TITLE_END - 0.06, TITLE_END);
         clouds.draw(renderer, cloudy);
-        if (shared.titleShown.value > 0) glass.draw(renderer);
       }
       [shared.clouds.value, shared.cloudsInFront.value] = cloudy ? clouds.picture.textures : [noClouds, noClouds];
       if (cloudy) shared.cloudPixels.value.set(clouds.picture.width, clouds.picture.height);

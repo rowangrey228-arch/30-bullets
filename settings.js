@@ -145,11 +145,10 @@ export default {
 
   // ── THE NIGHT ABOVE THE CLOUDS ─────────────────────────────────────────────
 
-  // For all three, 1 is normal, 0.5 is half as much and 1.5 half as much again.
+  // For both, 1 is normal, 0.5 is half as much and 1.5 half as much again.
   night: {
     moonSize: 1,              // How large the moon is.
     letterGlow: 1,            // How brightly the name in the sky glows.
-    frost: 1,                 // How milky the frosted glass behind it is.
   },
 
 

@@ -1,6 +1,6 @@
 // Draws the words of the sign in the sky into one picture: the name, which becomes
-// solid letters, and the small line that is printed on the glass under it. Red says
-// where any of them are. Green says how far a spot is inside one of the solid
+// solid letters, and the small line under it, which stays flat. Red says where any
+// of them are. Green says how far a spot is inside one of the solid
 // letters, or outside if it is negative. Their shape, light and shadow need that.
 import { DataTexture, DataUtils, HalfFloatType, LinearFilter, RGFormat } from 'three';
 import { lightAround } from './title-light.js';

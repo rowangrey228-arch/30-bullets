@@ -107,7 +107,7 @@ Everything you might want to change is in one file, `settings.js`, with a note b
 For example:
 
 - `introSeconds` is how long the way from the sky to the box takes.
-- `moonSize`, `letterGlow` and `frost` change the moon, the light of the big name and the frosted glass behind it. 1 is how it is now.
+- `moonSize` and `letterGlow` change the moon and the light of the big name. 1 is how it is now.
 - `title` under FONTS is the font of the big name.
 
 Vercel makes a new test version by itself. After a minute or two you see it at the [same address](https://30-bullets-git-claude-optimistic-carson-fttgd3-30-1eb3.vercel.app).

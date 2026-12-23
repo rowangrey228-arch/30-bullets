@@ -34,7 +34,6 @@ const RULES = {
   'fonts.body': font,
   'night.moonSize': number(0.2, 2),
   'night.letterGlow': number(0, 3),
-  'night.frost': number(0, 2),
   'motion.introSeconds': number(1, 20),
   'motion.scrollDownDivesIn': yesOrNo,
   'motion.cloudSpeed': number(0, 5),

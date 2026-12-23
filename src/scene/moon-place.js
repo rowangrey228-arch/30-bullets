@@ -5,7 +5,7 @@ import settings from '../../settings.js';
 import { cameraAt, lookAlong } from './camera.js';
 
 // Its middle on the first screen, from -1 to 1 (to the right and up), and its radius in halves of the height.
-const WIDE = { right: 0.71, up: 0.12, radius: 0.28 };
+const WIDE = { right: 0.75, up: 0.12, radius: 0.28 };
 const TALL = { right: 0.50, up: 0.00, radius: 0.15 };
 
 // Its light comes from a little higher than its picture. Nobody can see that, and the clouds get more shape.
