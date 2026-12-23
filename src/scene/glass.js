@@ -2,11 +2,17 @@
 // the same is drawn once: the fog, and where the letters keep the sun away. What is
 // behind the panel is blurred again for every frame.
 import {
-  HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Matrix3, UnsignedByteType, Vector2, WebGLRenderTarget,
+  AddEquation, BufferAttribute, CustomBlending, DataTexture, GLSL3, HalfFloatType, InstancedBufferGeometry, InstancedInterleavedBuffer,
+  InterleavedBufferAttribute, LinearFilter, LinearMipmapLinearFilter, Matrix3, Mesh, OneMinusSrcAlphaFactor, OrthographicCamera,
+  RawShaderMaterial, RedFormat, SrcAlphaFactor, UnsignedByteType, Vector2, WebGLRenderTarget, ZeroFactor,
 } from 'three';
+import { condense, NUMBERS } from './glass-water.js';
+import { repeatable } from './placing.js';
 import { ScreenPass } from './screen-pass.js';
 import behindShader from './shaders/glass-behind.glsl?raw';
 import blurShader from './shaders/glass-blur.glsl?raw';
+import dropVertexShader from './shaders/glass-drops-vertex.glsl?raw';
+import dropShader from './shaders/glass-drops.glsl?raw';
 import filmShader from './shaders/glass-film.glsl?raw';
 import shadeShader from './shaders/glass-shade.glsl?raw';
 import skyShader from './shaders/sky.glsl?raw';
@@ -19,6 +25,8 @@ const FROST = 0.036;           // how fine the blurred copies are. The coarser, 
 const MILK = 0.10;
 const SHADE = 0.012;           // how fine the shadow of the letters is
 const MOST_WATER = 4e6;        // pixels in the picture of the fog
+
+const camera = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
 export class Glass {
   /** `shared` are the values every part of the scene can use. The title's own are among them. */
@@ -39,6 +47,7 @@ export class Glass {
       glassWater: { value: this.water.texture },
       glassShade: { value: this.shade.texture },
       glassFine: { value: 1 },
+      glassWet: { value: null },
     };
     const all = { ...shared, ...this.uniforms };
     this.pixels = { value: new Vector2(1, 1) };
@@ -50,11 +59,49 @@ export class Glass {
       film: new ScreenPass({ shader: filmShader, uniforms: all }),
       shade: new ScreenPass({ shader: shadeShader.replace('#include sky', skyShader).replace('#include title', titleShader), uniforms: all }),
     };
+    this.drops = new Mesh(new InstancedBufferGeometry(), new RawShaderMaterial({
+      glslVersion: GLSL3,
+      vertexShader: dropVertexShader,
+      fragmentShader: dropShader,
+      uniforms: all,
+      depthTest: false,
+      depthWrite: false,
+      // The color covers what was there. Alpha only takes fog away.
+      blending: CustomBlending,
+      blendEquation: AddEquation,
+      blendSrc: SrcAlphaFactor,
+      blendDst: OneMinusSrcAlphaFactor,
+      blendSrcAlpha: ZeroFactor,
+      blendDstAlpha: OneMinusSrcAlphaFactor,
+    }));
+    this.drops.frustumCulled = false;
+    this.wet({ spots: new Float32Array(NUMBERS), patches: { picture: new Uint8Array(1), columns: 1, rows: 1 } });
+  }
+
+  /** Takes over the water from glass-water.js. */
+  wet({ spots, patches }) {
+    const each = new InstancedInterleavedBuffer(spots, NUMBERS);
+    const geometry = new InstancedBufferGeometry();
+    geometry.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, -1, 1, 0, 1, 1, 0]), 3));
+    geometry.setIndex([0, 1, 2, 2, 1, 3]);
+    geometry.setAttribute('drop', new InterleavedBufferAttribute(each, 4, 0));
+    geometry.setAttribute('form', new InterleavedBufferAttribute(each, 4, 4));
+    geometry.instanceCount = spots.length / NUMBERS;
+    this.drops.geometry.dispose();
+    this.drops.geometry = geometry;
+
+    const { glassWet } = this.uniforms;
+    glassWet.value?.dispose();
+    glassWet.value = new DataTexture(patches.picture, patches.columns, patches.rows, RedFormat, UnsignedByteType);
+    glassWet.value.magFilter = LinearFilter;
+    glassWet.value.minFilter = LinearFilter;
+    glassWet.value.unpackAlignment = 1;
+    glassWet.value.needsUpdate = true;
   }
 
   /** Lets the graphics card prepare the programs without holding up the page. */
   prepare(renderer) {
-    return Promise.all(Object.values(this.passes).map((pass) => pass.prepare(renderer)));
+    return Promise.all([...Object.values(this.passes).map((pass) => pass.prepare(renderer)), renderer.compileAsync(this.drops, camera)]);
   }
 
   /** After the title has found its size. Width and height in pixels of the page, ratio = screen pixels for each. */
@@ -81,6 +128,7 @@ export class Glass {
     glassFine.value = Math.min(letter * Math.max(ratio, 2), Math.sqrt(MOST_WATER / (x * y * 4)));
     this.water.setSize(Math.round(x * 2 * glassFine.value), Math.round(y * 2 * glassFine.value));
     this.shade.setSize(Math.round((x * 2) / SHADE), Math.round((y * 2) / SHADE));
+    this.wet(condense({ width: x * 2, height: y * 2, grain: Math.sqrt(letter / 220) / letter, random: repeatable(7) }));
     this.stale = true;
   }
 
@@ -89,7 +137,10 @@ export class Glass {
     const { behind, film, shade } = this.passes;
     if (this.stale) {
       this.stale = false;
+      this.water.texture.mipmapsAutoUpdate = false;
       film.draw(renderer, this.water);
+      this.water.texture.mipmapsAutoUpdate = true;
+      renderer.render(this.drops, camera);
       shade.draw(renderer, this.shade);
     }
     this.uniforms.glassBack.value.copy(this.shared.look.value).invert();
