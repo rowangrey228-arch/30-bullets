@@ -1,15 +1,14 @@
 // Draws the clouds into a small picture and blends it with the frames before,
 // so that few rays are enough for a fine, calm result.
-import { HalfFloatType, Matrix3, Vector2, Vector3, WebGLRenderTarget } from 'three';
-import { SLOPE, WAY_DOWN } from './journey.js';
+import { HalfFloatType, Matrix3, Vector2, Vector3, Vector4, WebGLRenderTarget } from 'three';
+import { SLOPE, WAY_DOWN } from './camera.js';
 import { ScreenPass } from './screen-pass.js';
 import skyShader from './shaders/sky.glsl?raw';
 import cloudShader from './shaders/clouds.glsl?raw';
 import smoothShader from './shaders/smooth.glsl?raw';
 
 export class Clouds {
-  constructor(shared, shapes, level) {
-    this.level = level;
+  constructor(shared, shapes) {
     this.frame = 0;
     this.fresh = target(3);
     this.earlier = target(2);
@@ -20,14 +19,17 @@ export class Clouds {
       pixels: { value: new Vector2(1, 1) },
       nudge: { value: new Vector2() },
       turn: { value: 0 },
+      steps: { value: 1 },
+      sunSteps: { value: 1 },
       path: { value: WAY_DOWN },
+      towers: { value: [new Vector4(), new Vector4(), new Vector4()] },
       thickness: { value: 11 },
       hazeReach: { value: 0.03 },
     };
     this.march = new ScreenPass({
       shader: cloudShader.replace('#include sky', skyShader),
       uniforms: this.uniforms,
-      defines: { STEPS: level.cloudSteps, SUN_STEPS: level.sunSteps, SLOPE: SLOPE.toFixed(3) },
+      defines: { SLOPE: SLOPE.toFixed(3) },
     });
     this.smooth = new ScreenPass({
       shader: smoothShader,
@@ -54,21 +56,36 @@ export class Clouds {
   }
 
   setSize(width, height) {
-    // Always about the same number of rays, whatever the shape of the screen.
-    const scale = Math.min(1, Math.sqrt(this.level.cloudPixels / (width * height)));
-    const w = Math.round(width * scale);
-    const h = Math.round(height * scale);
-    if (w === this.fresh.width && h === this.fresh.height) return;
-    this.fresh.setSize(w, h);
-    this.uniforms.pixels.value.set(w, h);
-    this.earlier.setSize(w * 2, h * 2);
-    this.result.setSize(w * 2, h * 2);
+    this.screen = { width, height };
     this.frame = 0;
+    // Tall clouds left and right frame the title. On a narrow screen only their inner sides show.
+    const wide = this.uniforms.lens.value.x;
+    const aside = Math.max(0, 1.4 - wide * 2);
+    const [left, right, middle] = this.uniforms.towers.value;
+    left.set(-0.80 * wide * 7.4 - aside, -7.4, 3.9, 3.0);
+    right.set(0.92 * wide * 8.2 + aside, -8.2, 3.5, 2.8);
+    middle.set(-0.1 * wide * 15, -15, 3.0, 3.6);
+  }
+
+  /** `level` comes from quality.js. It can change at any time without a visible jump. */
+  setLevel({ cloudRays, cloudSteps, sunSteps }) {
+    this.rays = cloudRays;
+    this.uniforms.steps.value = cloudSteps;
+    this.uniforms.sunSteps.value = sunSteps;
   }
 
   draw(renderer) {
-    const { nudge, turn, look, eye } = this.uniforms;
+    // Always about the same number of rays, whatever the shape of the screen.
+    const { width, height } = this.screen;
+    const scale = Math.min(1, Math.sqrt(this.rays / (width * height)));
+    const w = Math.round(width * scale);
+    const h = Math.round(height * scale);
+    this.fresh.setSize(w, h);
+    this.earlier.setSize(w * 2, h * 2);
+
+    const { pixels, nudge, turn, look, eye } = this.uniforms;
     const { earlier, earlierFront, keep, backBefore, eyeBefore } = this.smooth.uniforms;
+    pixels.value.set(w, h);
     nudge.value.set(spread(this.frame % 16, 2) - 0.5, spread(this.frame % 16, 3) - 0.5);
     turn.value = this.frame % 64;
     this.march.draw(renderer, this.fresh);

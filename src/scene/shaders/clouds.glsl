@@ -18,6 +18,8 @@ uniform vec2 lens;
 uniform vec2 pixels;
 uniform vec2 nudge;         // moves the rays by less than a pixel, differently every frame
 uniform float turn;         // counts frames, so the grain differs every frame
+uniform int steps;          // how many steps a ray may take, and how many towards the sun
+uniform int sunSteps;
 uniform vec3 path;          // where the way down starts (x and z), and how wide it is
 uniform vec3 lamp;           // where the light comes from, a little higher than the sun itself
 uniform vec3 sunlight;
@@ -70,13 +72,15 @@ float thicknessAt(float depth, float soft) {
   return smoothstep(0.0, soft, depth);
 }
 
-// How much of the sun's light reaches a point.
+// How much of the sun's light reaches a point. Few steps or many, they always
+// reach equally far, so the shadows stay equally dark.
 float shadow(vec3 p, float blur) {
   float walked = 0.05, blocked = 0.0;
-  for (int i = 0; i < SUN_STEPS; i++) {
-    float size = walked * 0.9;
+  float grow = pow(25.0, 1.0 / float(sunSteps)) - 1.0;
+  for (int i = 0; i < sunSteps; i++) {
+    float size = walked * grow;
     walked += size;
-    blocked += thicknessAt(depthAt(p + lamp * walked, blur + float(i) * 0.5, i < 2), 0.22) * size;
+    blocked += thicknessAt(depthAt(p + lamp * walked, blur + 2.5 * float(i) / float(sunSteps), i < 2), 0.22) * size;
   }
   return blocked * thickness;
 }
@@ -121,7 +125,7 @@ void main() {
     float bright = 0.30 * towardSun(c, 0.72) + 0.55 * towardSun(c, 0.1) + 0.15 * towardSun(c, -0.3);
     bright = min(bright, 2.4);
     bool inside = false;
-    for (int i = 0; i < STEPS && t < end && shows > 0.015; i++) {
+    for (int i = 0; i < steps && t < end && shows > 0.015; i++) {
       if (!passed && t > title) {
         passed = true;
         front = vec4(throughAir(color, 1.0 - shows, reach / max(seen, 0.001), ray), shows);

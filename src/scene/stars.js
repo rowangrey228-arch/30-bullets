@@ -5,6 +5,7 @@ import {
   OrthographicCamera, Points, RawShaderMaterial, RGBAFormat, Vector2, WebGLRenderTarget,
 } from 'three';
 import { starColors } from './colors.js';
+import { repeatable, spotInGalaxy } from './placing.js';
 import { ScreenPass } from './screen-pass.js';
 import homeShader from './shaders/star-home.glsl?raw';
 import moveShader from './shaders/star-move.glsl?raw';
@@ -112,10 +113,7 @@ function inTheOpen(random) {
 
 /** A spot in the disc of the galaxy, mostly in the arms. */
 function inTheGalaxy(random) {
-  const out = Math.min(-Math.log(1 - random() * 0.95) * 0.30 + 0.05, 1.05);
-  const arm = random() < 0.5 ? 0 : Math.PI;
-  const loose = (random() + random() + random() - 1.5) * (random() < 0.75 ? 0.9 : 4);
-  const angle = 3.4 * Math.log(out + 0.03) + arm + loose;
+  const { out, angle } = spotInGalaxy(random);
   const height = (random() + random() - 1) * 0.05;
   return [Math.cos(angle) * out, Math.sin(angle) * out, height, 1];
 }
@@ -124,15 +122,4 @@ function data(array, side, type) {
   const texture = new DataTexture(array, side, side, RGBAFormat, type);
   texture.needsUpdate = true;
   return texture;
-}
-
-/** Random numbers that are the same on every visit. */
-function repeatable(seed) {
-  let state = seed;
-  return () => {
-    state = (state + 0x6D2B79F5) | 0;
-    let t = Math.imul(state ^ (state >>> 15), 1 | state);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
 }

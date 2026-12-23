@@ -1,45 +1,56 @@
-// The galaxy. Its picture is painted once, at the start, and then only turned
-// and tilted, so it can be as detailed as we like without slowing anything down.
-import { LinearFilter, LinearMipmapLinearFilter, Matrix3, Vector3, WebGLRenderTarget } from 'three';
+// The galaxy. Its picture is painted once and then only turned and tilted, so
+// it can be as detailed as we like without slowing anything down.
+import { LinearFilter, LinearMipmapLinearFilter, WebGLRenderTarget } from 'three';
 import { galaxy as colors } from './colors.js';
+import { WINDING } from './placing.js';
 import { ScreenPass } from './screen-pass.js';
 import noise from './shaders/noise.glsl?raw';
 import discShader from './shaders/disc.glsl?raw';
 
-const WINDING = 3.4;     // how tightly the arms are wound
+const TILES = 8;                // the picture is painted in 8 x 8 parts, a few per frame
 
-export async function paintGalaxy(renderer, size) {
-  const picture = new WebGLRenderTarget(size, size, {
-    magFilter: LinearFilter, minFilter: LinearMipmapLinearFilter, generateMipmaps: true, depthBuffer: false, anisotropy: 4,
-  });
-  const paint = new ScreenPass({
-    shader: noise + discShader,
-    defines: { WINDING: WINDING.toFixed(3) },
-    uniforms: Object.fromEntries(['oldStars', 'youngStars', 'discGlow', 'redGas'].map((name) => [name, { value: colors[name] }])),
-  });
-  await paint.prepare(renderer);
-  paint.draw(renderer, picture);
-  paint.dispose();
-  return picture.texture;
+export class GalaxyPainter {
+  constructor(size) {
+    this.next = 0;
+    this.picture = new WebGLRenderTarget(size, size, {
+      magFilter: LinearFilter, minFilter: LinearMipmapLinearFilter, generateMipmaps: true, depthBuffer: false, anisotropy: 4,
+    });
+    this.picture.scissorTest = true;
+    this.paint = new ScreenPass({
+      shader: noise + discShader,
+      defines: { WINDING: WINDING.toFixed(3) },
+      uniforms: Object.fromEntries(['oldStars', 'youngStars', 'discGlow', 'redGas'].map((name) => [name, { value: colors[name] }])),
+    });
+  }
+
+  prepare(renderer) {
+    return this.paint.prepare(renderer);
+  }
+
+  /** Paints a little more. While the visitor is still in the sky, there is time. */
+  work(renderer, tiles = 1) {
+    const { picture } = this;
+    const size = picture.width / TILES;
+    const last = TILES * TILES;
+    for (let i = 0; i < tiles && this.next < last; i += 1) {
+      picture.scissor.set((this.next % TILES) * size, Math.floor(this.next / TILES) * size, size, size);
+      // The smaller copies used for a distant galaxy are made after the last part.
+      picture.texture.mipmapsAutoUpdate = this.next === last - 1;
+      this.paint.draw(renderer, picture);
+      this.next += 1;
+      if (this.next === last) this.paint.dispose();
+    }
+  }
+
+  finish(renderer) {
+    this.work(renderer, Infinity);
+  }
 }
 
-/** Where the galaxy hangs on this screen: its middle beside the panel on a wide one, above it on a tall one. */
-export function placeGalaxy(lens, away) {
-  const wide = lens.x / lens.y > 1;
-  const at = new Vector3(lens.x * (wide ? 0.50 : 0.22), lens.y * (wide ? 0.30 : 0.70), 1).multiplyScalar(away);
-  const tilt = wide ? 1.08 : 1.0;
-  const roll = wide ? 0.42 : 0.5;
-  const facing = new Vector3(-Math.sin(roll) * Math.sin(tilt), Math.cos(roll) * Math.sin(tilt), -Math.cos(tilt));
-  return { at, facing, size: wide ? 0.98 : 0.86 };
-}
-
-/** The two sides of the disc and the way it faces, after turning by `angle`. */
-export function turnGalaxy(facing, angle, turn = new Matrix3()) {
-  const side = new Vector3(1, 0, 0).cross(facing).normalize();
-  const up = new Vector3().crossVectors(facing, side);
+/** Writes the two sides of the disc and the way it faces into `turn`, after turning by `angle`. */
+export function turnGalaxy({ side, up, facing }, angle, turn) {
   const c = Math.cos(angle);
   const s = Math.sin(angle);
-  const x = side.clone().multiplyScalar(c).addScaledVector(up, s);
-  const y = up.multiplyScalar(c).addScaledVector(side, -s);
-  return turn.set(x.x, y.x, facing.x, x.y, y.y, facing.y, x.z, y.z, facing.z);
+  const row = (i) => [side[i] * c + up[i] * s, up[i] * c - side[i] * s, facing[i]];
+  return turn.set(...row(0), ...row(1), ...row(2));
 }

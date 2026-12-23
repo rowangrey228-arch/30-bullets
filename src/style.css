@@ -74,8 +74,14 @@ a { color: var(--accent); text-underline-offset: 0.2em; }
 h1 {
   text-transform: uppercase;
   line-height: 1;
+  overflow-wrap: anywhere;
   color: transparent;
-  background: linear-gradient(180deg, var(--bright), white 45%, var(--accent)) text;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 34%, white), color-mix(in srgb, var(--accent) 12%, white) 90%) text;
+  /* The golden thickness of the letters, and their shadow. */
+  filter:
+    drop-shadow(0 0.012em 0 color-mix(in srgb, var(--accent) 85%, #6b3208))
+    drop-shadow(0 0.022em 0 color-mix(in srgb, var(--accent) 45%, #34180a))
+    drop-shadow(0 0.08em 0.22em rgb(4 4 14 / 0.7));
 }
 .tagline {
   font-size: clamp(0.8rem, 1.05vw + 0.35rem, 1.15rem);
@@ -97,7 +103,7 @@ h1 {
 
 [data-mode="journey"], [data-mode="journey"] body { height: 100%; overflow: hidden; overscroll-behavior: none; touch-action: pinch-zoom; }
 /* The evening sky, until the real one is ready. */
-[data-mode="journey"] body { background: linear-gradient(#1b2944, #2b3f66 28%, #56658a 44%, #e3a083 56%, #ffdcb0 61%, #9a90a8 64%, #5b6796) fixed; }
+:is([data-mode="journey"], html:not([data-mode])) body { background: linear-gradient(#1b2944, #2b3f66 28%, #56658a 44%, #e3a083 56%, #ffdcb0 61%, #9a90a8 64%, #5b6796) fixed; }
 [data-mode="journey"] main { position: fixed; inset: 0; overflow: clip; }
 [data-mode="journey"] .title-card {
   --gone: 0;
@@ -317,10 +323,38 @@ textarea:focus-visible {
   .main, .quiet { min-height: 2.9rem; padding-inline: 1.4rem; }
 }
 
-/* ── Without movement or 3D: a normal page ──────────────────────────────── */
+/* ── Without movement or 3D: a normal page over a still galaxy ───────────── */
 
-[data-mode="still"] main { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 3rem; justify-items: center; padding: 9vh 1rem 6vh; }
-[data-mode="still"] h1 { font-size: min(17vw, 9rem); }
-[data-mode="still"] .tagline { margin-top: 1.2rem; }
+[data-mode="still"] main {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 41rem);
+  gap: clamp(1.4rem, 4vh, 2.6rem);
+  padding: clamp(1.5rem, 7vh, 4.5rem) clamp(1rem, 5vw, 6rem);
+}
+[data-mode="still"] .title-card { text-align: left; }
+[data-mode="still"] h1 { font-size: min(8.3rem, 17.6vw); }
+[data-mode="still"] .tagline { margin-top: 0.7em; }
 [data-mode="still"] .scroll-hint { display: none; }
-[data-mode="still"] .tool { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; }
+@media (max-aspect-ratio: 1) {
+  /* The bright middle of the galaxy stays free above the title. */
+  [data-mode="still"] main { justify-content: center; padding-top: 25vh; }
+  [data-mode="still"] .title-card { text-align: center; }
+}
+
+/* ── Before the page has started, and with JavaScript switched off ───────── */
+
+html:not([data-mode]) main {
+  min-height: 100vh;
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  gap: 12vh;
+  padding: 14vh 1.5rem 2rem;
+  /* Shown at once without JavaScript (see index.html), or late if it never arrives. */
+  animation: appear 0s 5s both;
+}
+@keyframes appear { from { visibility: hidden; } }
+html:not([data-mode]) h1 { font-size: min(11rem, 17.6vw); }
+html:not([data-mode]) .tagline { margin-top: 0.9em; }
+html:not([data-mode]) .panel { font-size: 1.15rem; }

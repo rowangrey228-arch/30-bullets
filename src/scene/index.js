@@ -1,50 +1,50 @@
-// The whole background: sky, clouds, galaxy and stars. The page calls `draw`
-// for every frame with how deep the camera is.
-import { MathUtils, Matrix3, Matrix4, Vector2, Vector3, Vector4, WebGLRenderer } from 'three';
+// The whole background: sky, clouds, title, galaxy and stars. The page calls
+// `draw` for every frame and says how deep the camera is.
+import { MathUtils, Matrix3, Vector2, Vector3, WebGLRenderer } from 'three';
 import settings from '../../settings.js';
+import { cameraAt, lookAlong } from './camera.js';
 import { Clouds } from './clouds.js';
-import { galaxy as galaxyColors, lightFor, sunGlow, title as titleColors } from './colors.js';
-import { paintGalaxy, placeGalaxy, turnGalaxy } from './galaxy.js';
-import { journeyAt } from './journey.js';
-import { drawLetters } from './letters.js';
+import { galaxy as galaxyColors, lightFor, sunGlow } from './colors.js';
+import { GalaxyPainter, turnGalaxy } from './galaxy.js';
 import { makeNoise } from './noise.js';
+import { LENS, placeGalaxy } from './placing.js';
 import { ScreenPass } from './screen-pass.js';
 import { makeSky } from './sky.js';
 import { Stars } from './stars.js';
+import { Title } from './title.js';
 import backdropShader from './shaders/backdrop.glsl?raw';
 import skyShader from './shaders/sky.glsl?raw';
 import spaceShader from './shaders/space.glsl?raw';
 import titleShader from './shaders/title.glsl?raw';
 
-const LENS = 0.645;           // how wide the camera sees, up and down
 const GALAXY_AWAY = 10;
 const CLOUDS_END = 0.70;      // deeper than this no cloud is left in view
-const TITLE_AWAY = 9;
 const TITLE_END = 0.24;       // deeper than this the title is out of view
 
-export async function startScene(canvas, level, titleStyle) {
+const value = (of) => ({ value: of });
+
+/**
+ * `titleStyle` holds the words and the font of the title. Without it there is no
+ * sky at all, only the galaxy: enough for the still picture.
+ */
+export async function startScene(canvas, { level, titleStyle }) {
   const renderer = new WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance' });
   renderer.autoClear = false;
+  let broken = null;
+  renderer.debug.onShaderError = (gl, program, vertex, fragment) => { broken = gl.getShaderInfoLog(fragment) || gl.getProgramInfoLog(program); };
 
-  const { shapes, map } = await makeNoise(renderer, level.noise);
-  const disc = await paintGalaxy(renderer, level.galaxy);
-
-  const { colors: start } = journeyAt(0);
-  const value = (of) => ({ value: of });
+  const end = cameraAt(1);
+  const backToEnd = lookAlong(end).invert();
+  const { colors: start } = cameraAt(titleStyle ? 0 : 1);
+  const painter = new GalaxyPainter(2048);
   const shared = {
     lens: value(new Vector2(1, LENS)),
     look: value(new Matrix3()),
     lookSpace: value(new Matrix3()),
     eye: value(new Vector3()),
-    drift: value(new Vector2()),
     time: value(0),
-    sky: value(makeSky()),
-    map: value(map),
-    sun: value(new Vector3()),
-    lamp: value(new Vector3()),
-    sunGlow: value(lightFor(sunGlow)),
-    ...Object.fromEntries(Object.entries(start).filter(([name]) => name !== 'at').map(([name, of]) => [name, value(of)])),
-    disc: value(disc),
+    ...Object.fromEntries(Object.entries(start).map(([name, of]) => [name, value(of)])),
+    disc: value(painter.picture.texture),
     galaxyAt: value(new Vector3()),
     galaxyTurn: value(new Matrix3()),
     galaxySize: value(1),
@@ -53,123 +53,117 @@ export async function startScene(canvas, level, titleStyle) {
     nebulaWarm: value(galaxyColors.nebulaWarm),
     nebulaCool: value(galaxyColors.nebulaCool),
     emptySpace: value(lightFor(settings.colors.background)),
+    cloudy: value(false),
     clouds: value(null),
     cloudsInFront: value(null),
     cloudPixels: value(new Vector2(1, 1)),
-    towers: value([new Vector4(), new Vector4(), new Vector4()]),
-    letters: value(null),
-    titleAt: value(new Vector3()),
-    titleSize: value(new Vector2()),
-    titleLetter: value(1),
-    titleShown: value(1),
-    ...Object.fromEntries(Object.entries(titleColors).map(([name, of]) => [name, value(of)])),
   };
 
-  const clouds = new Clouds(shared, shapes, level);
-  const stars = new Stars(shared, Math.min(settings.motion.stars, level.stars));
   const backdrop = (defines) => new ScreenPass({
-    shader: backdropShader.replace('#include sky', skyShader).replace('#include space', spaceShader).replace('#include title', titleShader), uniforms: shared, defines,
+    shader: backdropShader.replace('#include sky', skyShader).replace('#include space', spaceShader).replace('#include title', titleShader),
+    uniforms: shared,
+    defines,
   });
-  const withSky = backdrop({ SKY: 1 });
+
+  let clouds = null;
+  let title = null;
+  let withSky = null;
+  if (titleStyle) {
+    title = new Title(titleStyle);
+    const { shapes, map } = await makeNoise(renderer, 128);
+    Object.assign(shared, {
+      drift: value(new Vector2()),
+      sky: value(makeSky()),
+      map: value(map),
+      sun: value(new Vector3()),
+      lamp: value(new Vector3()),
+      sunGlow: value(lightFor(sunGlow)),
+      ...title.uniforms,
+    });
+    clouds = new Clouds(shared, shapes);
+    withSky = backdrop({ SKY: 1 });
+  }
   const onlySpace = backdrop({});
-  await Promise.all([clouds, stars, withSky, onlySpace].map((part) => part.prepare(renderer)));
+  const stars = new Stars(shared, settings.motion.stars);
+  await Promise.all([painter, clouds, withSky, onlySpace, stars].map((part) => part?.prepare(renderer)));
 
   let place;
-  let titleTop;
   function resize() {
     const { clientWidth: width, clientHeight: height } = canvas;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, level.pixelRatio));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2, Math.sqrt(level.pixels / (width * height))));
     renderer.setSize(width, height, false);
     shared.lens.value.set(LENS * (width / height), LENS);
-    place = placeGalaxy(shared.lens.value, GALAXY_AWAY);
+    place = placeGalaxy(shared.lens.value.x, shared.lens.value.y);
     shared.galaxySize.value = place.size * GALAXY_AWAY;
+    stars.uniforms.pixel.value = (height / 2) * renderer.getPixelRatio();
+    if (!titleStyle) return;
+
     // The sun stands to the right, and closer to the middle on a narrow screen.
     const side = Math.atan(shared.lens.value.x * 0.36);
     aim(shared.sun.value, side, 0.052);
     aim(shared.lamp.value, side, 0.16);
-    // Tall clouds left and right frame the title.
-    const { x: wide } = shared.lens.value;
-    shared.towers.value[0].set(-0.80 * wide * 7.4 - Math.max(0, 1.4 - wide * 2), -7.4, 3.9, 3.0);
-    shared.towers.value[1].set(0.92 * wide * 8.2 + Math.max(0, 1.4 - wide * 2), -8.2, 3.5, 2.8);
-    shared.towers.value[2].set(-0.1 * wide * 15, -15, 3.0, 3.6);
-    placeTitle(width, height);
+    title.setSize(width, height, renderer.getPixelRatio());
     clouds.setSize(width, height);
-    stars.uniforms.pixel.value = (height / 2) * renderer.getPixelRatio();
   }
-  /** Stands the title in the sky, where it fills this part of the first view. */
-  function placeTitle(width, height) {
-    const box = height > width ? { width: 0.88, height: 0.31 } : { width: 0.80, height: 0.245 };
-    const foot = 0.455;
-    const ratio = renderer.getPixelRatio();
-    const letters = drawLetters({
-      ...titleStyle, box: { width: box.width * width * ratio, height: box.height * height * ratio },
-    });
-    shared.letters.value?.dispose();
-    shared.letters.value = letters.texture;
-    // From sizes on the screen to sizes in the world, where the title stands.
-    const { eye, raised } = journeyAt(0);
-    const letter = (letters.letter / (height * ratio)) * LENS * 2 * TITLE_AWAY;
-    const ground = eye.y + ((1 - foot * 2) * LENS + raised) * TITLE_AWAY;
-    shared.titleLetter.value = letter;
-    shared.titleSize.value.set(letters.width, letters.height);
-    shared.titleAt.value.set(eye.x, ground + (letters.tall / 2) * letter, eye.z - TITLE_AWAY);
-    titleTop = foot - (letters.letter * letters.tall) / (height * ratio);
+
+  function setLevel(next) {
+    const pixels = level.pixels;
+    level = next;
+    clouds?.setLevel(level);
+    stars.uniforms.count.value = Math.round(settings.motion.stars * level.stars);
+    if (level.pixels !== pixels) resize();
   }
+  setLevel(level);
   resize();
 
-  let cloudsShown = false;
-  const last = journeyAt(1);
-  const lookLast = lookAlong(last.pitch, 0);
-
   return {
-    renderer, stars, clouds, shared, resize,
+    renderer, stars, clouds, shared, resize, setLevel,
 
     /** Where the title begins on the first screen, from 0 (top) to 1 (bottom). */
-    get titleTop() { return titleTop; },
+    get titleTop() { return title?.top; },
+
+    /** Whether clouds are in view, which is what takes the most time to draw. */
+    get cloudy() { return shared.cloudy.value; },
 
     draw({ depth, travel, time, seconds, cursor, push }) {
-      const { eye, pitch, raised, colors } = journeyAt(Math.min(depth, 1));
-      shared.eye.value.copy(eye);
-      for (const name of Object.keys(colors)) {
-        if (name === 'at') continue;
-        if (colors[name].isVector3) shared[name].value.copy(colors[name]);
-        else shared[name].value = colors[name];
+      const camera = cameraAt(Math.min(depth, 1));
+      shared.eye.value.copy(camera.eye);
+      for (const [name, color] of Object.entries(camera.colors)) {
+        if (color.isVector3) shared[name].value.copy(color);
+        else shared[name].value = color;
       }
-      const look = lookAlong(pitch, raised);
-      shared.look.value.setFromMatrix4(look);
-      shared.lookSpace.value.setFromMatrix4(lookLast.clone().transpose().multiply(look));
+      shared.look.value.copy(lookAlong(camera));
+      shared.lookSpace.value.multiplyMatrices(backToEnd, shared.look.value);
       shared.time.value = time;
-      shared.drift.value.set(-time * 0.016, time * 0.007).multiplyScalar(settings.motion.cloudSpeed);
-      shared.galaxyAt.value.copy(place.at).multiplyScalar(1 + 0.9 * (1 - MathUtils.smootherstep(depth, 0.35, 1)));
+      shared.galaxyAt.value.set(...place.at).multiplyScalar(GALAXY_AWAY * (1 + 0.9 * (1 - MathUtils.smootherstep(depth, 0.35, 1))));
       if (depth > 1) shared.galaxyAt.value.z -= (depth - 1) * 3.2;
-      turnGalaxy(place.facing, time * 0.012, shared.galaxyTurn.value);
+      turnGalaxy(place, time * 0.012, shared.galaxyTurn.value);
 
-      const cloudy = depth < CLOUDS_END;
+      const spaceShows = shared.open.value > 0;
+      if (spaceShows) painter.finish(renderer);
+      else painter.work(renderer);
+
+      const cloudy = Boolean(clouds) && depth < CLOUDS_END;
       if (cloudy) {
-        if (!cloudsShown) clouds.restart();
+        if (!shared.cloudy.value) clouds.restart();
+        shared.drift.value.set(-time * 0.016, time * 0.007).multiplyScalar(settings.motion.cloudSpeed);
+        shared.titleShown.value = 1 - MathUtils.smoothstep(depth, TITLE_END - 0.06, TITLE_END);
         clouds.draw(renderer);
         [shared.clouds.value, shared.cloudsInFront.value] = clouds.picture.textures;
-        shared.titleShown.value = 1 - MathUtils.smoothstep(depth, TITLE_END - 0.06, TITLE_END);
         shared.cloudPixels.value.set(clouds.picture.width, clouds.picture.height);
       }
-      cloudsShown = cloudy;
+      shared.cloudy.value = cloudy;
       (cloudy ? withSky : onlySpace).draw(renderer);
 
-      if (shared.open.value > 0) {
+      if (spaceShows) {
         stars.uniforms.travel.value = travel;
         stars.uniforms.spin.value = time * 0.004;
         stars.step(renderer, { cursor, push: push * settings.motion.starPush, seconds });
         stars.draw(renderer);
       }
+      if (broken) throw new Error(`This graphics card can't draw the scene: ${broken}`);
     },
   };
-}
-
-/** Right, up and forward for a camera tipped by `pitch`, with its lens `raised`. */
-function lookAlong(pitch, raised) {
-  const c = Math.cos(pitch);
-  const s = Math.sin(pitch);
-  return new Matrix4().set(1, 0, 0, 0, 0, c, s + c * raised, 0, 0, s, -c + s * raised, 0, 0, 0, 0, 1);
 }
 
 function aim(direction, side, up) {

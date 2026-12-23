@@ -6,6 +6,7 @@ precision highp int;
 uniform sampler2D looks;       // color and size
 uniform sampler2D moved;
 uniform sampler2D clouds;
+uniform bool cloudy;           // whether any clouds can hide a star
 uniform float open;
 uniform float count;
 uniform float pixel;           // how many device pixels a half screen height has
@@ -27,7 +28,7 @@ void main() {
   float shown = home.shown * open * smoothstep(0.0, 1.0, (count - float(gl_VertexID)) / 400.0);
   float least = 1.5;
   shown *= min(1.0, (size * size) / (least * least));
-  shown *= textureLod(clouds, screen * 0.5 + 0.5, 0.0).a;
+  if (cloudy) shown *= textureLod(clouds, screen * 0.5 + 0.5, 0.0).a;
   shown *= 0.86 + 0.14 * sin(time * (0.6 + look.a * 1.3) + float(gl_VertexID) * 2.4);
   tint = look.rgb * shown;
   soft = smoothstep(3.0, 9.0, size);

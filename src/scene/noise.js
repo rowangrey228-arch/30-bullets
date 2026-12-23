@@ -10,12 +10,12 @@ import mapShader from './shaders/map.glsl?raw';
 import shapesShader from './shaders/shapes.glsl?raw';
 
 const tiling = {
-  format: RGBAFormat, wrapS: RepeatWrapping, wrapT: RepeatWrapping, wrapR: RepeatWrapping,
+  format: RGBAFormat, wrapS: RepeatWrapping, wrapT: RepeatWrapping,
   magFilter: LinearFilter, minFilter: LinearMipmapLinearFilter, generateMipmaps: true, depthBuffer: false,
 };
 
 export async function makeNoise(renderer, size) {
-  const shapes = new WebGL3DRenderTarget(size, size, size, { ...tiling, mipmapsAutoUpdate: false });
+  const shapes = new WebGL3DRenderTarget(size, size, size, { ...tiling, wrapR: RepeatWrapping, mipmapsAutoUpdate: false });
   const slice = { value: 0 };
   const cut = new ScreenPass({ shader: noise + shapesShader, uniforms: { slice } });
   const map = new WebGLRenderTarget(512, 512, { ...tiling, type: HalfFloatType });

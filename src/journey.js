@@ -1,100 +1,134 @@
 // Joins the zoom, the 3D scene and the page: the title over the sky, and the
 // tool that appears with the galaxy.
+import { device } from './device.js';
+import { guessLevel, levels, watchSpeed } from './quality.js';
 import { startZoom } from './zoom.js';
 
-const find = (id) => document.getElementById(id);
-const between = (from, to, x) => {
-  const share = Math.min(Math.max((x - from) / (to - from), 0), 1);
-  return share * share * (3 - 2 * share);
-};
+const TITLE_GONE = [0.03, 0.17];     // from where to where the words over the sky fade out
+const TOOL_HERE = [0.76, 0.96];      // and the tool fades in
 
-export async function startJourney(giveUp) {
+const page = document.documentElement;
+const find = (id) => document.getElementById(id);
+
+/** `onFail` is called when the 3D stops working, now or later. */
+export async function startJourney({ onFail }) {
   const zoom = startZoom();
   const canvas = find('scene');
   const title = find('title-card');
   const tool = find('tool');
+  let scene = null;
   showPage(0);
 
-  let scene;
-  const stop = () => {
+  const fail = (error) => {
+    console.warn('The 3D background stopped.', error);
     zoom.stop();
     scene = null;
+    canvas.classList.remove('ready');
     title.classList.remove('away', 'in-3d');
     tool.classList.remove('away');
-    giveUp();
+    onFail();
   };
+
+  const speed = watchSpeed(device.pinned
+    ? { start: levels.findIndex(({ name }) => name === device.pinned) }
+    : guessLevel(device.card, device.isPhone));
   try {
-    const { startScene } = await import('./scene/index.js');
-    const titleStyle = await styleOf(title.querySelector('h1'));
-    scene = await startScene(canvas, {
-      noise: 128, galaxy: 2048, cloudPixels: 170000, cloudSteps: 72, sunSteps: 5, pixelRatio: 2, stars: 40000,
-    }, titleStyle);
+    const [{ startScene }, titleStyle] = await Promise.all([
+      import('./scene/index.js'),
+      styleOf(title.querySelector('h1')),
+    ]);
+    scene = await startScene(canvas, { level: levels[speed.level], titleStyle });
   } catch (error) {
-    console.warn('The 3D background could not start.', error);
-    return stop();
+    return fail(error);
   }
-  canvas.addEventListener('webglcontextlost', stop);
+  canvas.addEventListener('webglcontextlost', () => fail('The graphics card was taken away.'));
   title.style.setProperty('--title-top', scene.titleTop);
   title.classList.add('in-3d');
   fitToKeyboard(tool);
 
-  const cursor = { x: 9, y: 9 };
+  const cursor = followCursor();
   let push = 0;
-  let touching = false;
-  const pointAt = ({ clientX, clientY }) => {
-    cursor.x = ((clientX / innerWidth) * 2 - 1) * (innerWidth / innerHeight);
-    cursor.y = 1 - (clientY / innerHeight) * 2;
-    touching = true;
-  };
-  window.addEventListener('pointermove', (event) => { if (event.pointerType !== 'touch') pointAt(event); });
-  document.addEventListener('pointerleave', () => { touching = false; });
-  window.addEventListener('touchstart', (event) => pointAt(event.touches[0]), { passive: true });
-  window.addEventListener('touchmove', (event) => pointAt(event.touches[0]), { passive: true });
-  window.addEventListener('touchend', () => { touching = false; }, { passive: true });
-
   let stream = 0;
   let travel = 0;
   let time = 0;
   let before = performance.now();
   let resized = false;
+  let level = speed.level;
   window.addEventListener('resize', () => { resized = true; });
   tool.addEventListener('focusin', () => { if (zoom.target < 0.95) zoom.goTo(1); });
   window.addEventListener('pageshow', (event) => { if (event.persisted) zoom.reset(); });
 
   function frame(now) {
     if (!scene) return;
-    const seconds = Math.min((now - before) / 1000, 0.25);
+    const ms = now - before;
+    const seconds = Math.min(ms / 1000, 0.25);
     before = now;
     time += seconds;
-    if (resized) {
-      resized = false;
-      scene.resize();
-      title.style.setProperty('--title-top', scene.titleTop);
-    }
+
     const depth = zoom.step(seconds);
-    const eager = 1 - Math.exp(-seconds * 3);
-    push += ((touching ? 1 : 0) - push) * eager;
-    stream += ((document.documentElement.dataset.tool === 'working' ? 1 : 0) - stream) * (1 - Math.exp(-seconds * 1.2));
+    push += ((cursor.active ? 1 : 0) - push) * (1 - Math.exp(-seconds * 3));
+    stream += ((page.dataset.tool === 'working' ? 1 : 0) - stream) * (1 - Math.exp(-seconds * 1.2));
     travel += stream * seconds * 1.6;
     showPage(depth);
-    scene.draw({ depth, travel: travel + depth * 5, time, seconds, cursor, push });
+
+    try {
+      if (resized) {
+        resized = false;
+        scene.resize();
+        title.style.setProperty('--title-top', scene.titleTop);
+      }
+      if (!device.pinned && speed.frame(ms, scene.cloudy) !== level) {
+        level = speed.level;
+        scene.setLevel(levels[level]);
+      }
+      scene.draw({ depth, travel: travel + depth * 5, time, seconds, cursor, push });
+    } catch (error) {
+      fail(error);
+      return;
+    }
     canvas.classList.add('ready');
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
 
   function showPage(depth) {
-    const gone = between(0.03, 0.17, depth);
+    const gone = between(...TITLE_GONE, depth);
     title.style.setProperty('--gone', gone);
     title.classList.toggle('away', gone >= 1);
-    const here = between(0.76, 0.96, depth);
+    const here = between(...TOOL_HERE, depth);
     tool.style.setProperty('--here', here);
     const away = here <= 0;
+    // Nobody should type into something that has just disappeared.
     if (away && !tool.classList.contains('away') && tool.contains(document.activeElement) && zoom.target < 0.7) {
       document.activeElement.blur();
     }
     tool.classList.toggle('away', away);
   }
+}
+
+/** 0 before `from`, 1 after `to`, and a soft change in between. */
+function between(from, to, x) {
+  const share = Math.min(Math.max((x - from) / (to - from), 0), 1);
+  return share * share * (3 - 2 * share);
+}
+
+/** Where the mouse or finger is, counted in half screen heights from the middle. */
+function followCursor() {
+  const cursor = { x: 9, y: 9, active: false };
+  const pointAt = ({ clientX, clientY }) => {
+    cursor.x = (clientX * 2 - innerWidth) / innerHeight;
+    cursor.y = 1 - (clientY / innerHeight) * 2;
+    cursor.active = true;
+  };
+  const leave = () => { cursor.active = false; };
+  window.addEventListener('pointermove', (event) => { if (event.pointerType !== 'touch') pointAt(event); });
+  page.addEventListener('pointerleave', leave);
+  window.addEventListener('blur', leave);
+  window.addEventListener('touchstart', (event) => pointAt(event.touches[0]), { passive: true });
+  window.addEventListener('touchmove', (event) => pointAt(event.touches[0]), { passive: true });
+  window.addEventListener('touchend', leave, { passive: true });
+  window.addEventListener('touchcancel', leave, { passive: true });
+  return cursor;
 }
 
 /** What the 3D title needs to know about the title of the page, once its font has arrived. */
