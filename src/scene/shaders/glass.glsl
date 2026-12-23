@@ -12,8 +12,8 @@ const float GLASS_GAP = 0.045;   // from the back of the letters to the glass
 const float GLASS_THICK = 0.08;
 const float GLASS_ROUND = 0.03;  // the corners
 const float GLASS_EDGE = 0.030;  // how wide the polished edge looks from the front
-const vec3 GLASS_LETS = vec3(0.80, 0.84, 0.83);     // how much light comes through
-const vec3 GLASS_MILKY = vec3(0.053, 0.0535, 0.054); // how much of the light of the letters it shows everywhere
+const vec3 GLASS_LETS = vec3(0.54, 0.57, 0.56);     // how much light comes through
+const vec3 GLASS_MILKY = vec3(0.051, 0.0515, 0.052); // how much of the light of the letters it shows everywhere
 const vec3 GLASS_GREEN = vec3(0.46, 0.76, 0.68);    // the color in the depth of its edges
 
 // How far a spot is outside the panel, or inside if it is negative.
@@ -28,7 +28,8 @@ vec3 throughGlass(vec3 ray) {
   vec2 place = at.xy / max(at.z, 0.1) / lens * 0.5 + 0.5;
   vec4 soft = soften(glassSoft, place, vec2(textureSize(glassSoft, 0)));
   vec4 softer = soften(glassSofter, place, vec2(textureSize(glassSofter, 0)));
-  return mix(soft.rgb / soft.a, softer.rgb / softer.a, 0.45) * GLASS_LETS;
+  vec3 light = mix(soft.rgb / soft.a, softer.rgb / softer.a, 0.6) * GLASS_LETS;
+  return light / (1.0 + 1.6 * light.g);   // even the moon only makes it glow softly, so that the letters stay clear
 }
 
 vec3 withGlass(vec3 behind, vec2 spot) {
