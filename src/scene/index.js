@@ -113,21 +113,30 @@ export async function startScene(canvas, { level, titleStyle }) {
 
   let place;
   let moon;
+  const finest = () => Math.min(window.devicePixelRatio, 2);
+
+  /** As many pixels as the level allows. This is all that a new level changes, so it takes no time in flight. */
+  function setPixels() {
+    const { clientWidth: width, clientHeight: height } = canvas;
+    renderer.setPixelRatio(Math.min(finest(), Math.sqrt(level.pixels / (width * height))));
+    renderer.setSize(width, height, false);
+    stars.uniforms.pixel.value = (height / 2) * renderer.getPixelRatio();
+  }
+
+  /** The page has another size. The letters are painted anew for it, which takes a moment. */
   function resize() {
     const { clientWidth: width, clientHeight: height } = canvas;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2, Math.sqrt(level.pixels / (width * height))));
-    renderer.setSize(width, height, false);
+    setPixels();
     shared.lens.value.set(LENS * (width / height), LENS);
     place = placeGalaxy(shared.lens.value.x, shared.lens.value.y);
     shared.galaxySize.value = place.size * GALAXY_AWAY;
-    stars.uniforms.pixel.value = (height / 2) * renderer.getPixelRatio();
     if (!titleStyle) return;
     moon = placeMoon(shared.lens.value);
     shared.sun.value.copy(moon.light);
     shared.moonPlace.value.set(...moon.direction, moon.radius);
     shared.moonRadius.value = moon.radius;
-    title.setSize(width, height, renderer.getPixelRatio());
-    glass.setSize(width, height, renderer.getPixelRatio());
+    title.setSize(width, height, finest());
+    glass.setSize(width, height);
     clouds.setSize(width, height);
   }
 
@@ -136,7 +145,7 @@ export async function startScene(canvas, { level, titleStyle }) {
     level = next;
     clouds?.setLevel(level);
     stars.uniforms.count.value = Math.round(settings.motion.stars * level.stars);
-    if (level.pixels !== pixels) resize();
+    if (level.pixels !== pixels) setPixels();
   }
   setLevel(level);
   resize();
