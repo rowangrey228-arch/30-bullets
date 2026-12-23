@@ -82,11 +82,11 @@ export function startTool() {
       setState('idle');
       if (error.name !== 'AbortError') {
         if (!(error instanceof Problem)) console.error(error);
-        showProblem(error instanceof Problem ? error.message : words.errors.unknown);
+        showProblem(error instanceof Problem ? error.message : words.errors.unknown, error.forOwner);
         // Select what's in the box, so pasting the text replaces the link.
         if (error.pasteInstead) {
           choosePdf(null);
-          showProblem(error.message);
+          showProblem(error.message, error.forOwner);
           box.focus();
           box.select();
         }
@@ -161,6 +161,11 @@ function showStage(stage) {
   find('status').textContent = stage ? words[stage] : '';
 }
 
-function showProblem(message) {
+function showProblem(message, forOwner) {
   find('problem').textContent = message;
+  if (!forOwner) return;
+  const note = document.createElement('span');
+  note.className = 'for-owner';
+  note.textContent = forOwner;
+  find('problem').append(note);
 }

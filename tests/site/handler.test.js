@@ -87,6 +87,25 @@ test('without a Claude key it says so', async () => {
   assert.equal(lines[0].code, 'not_set_up');
 });
 
+test('only the owner\'s private preview says what is wrong', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  t.after(() => { delete process.env.VERCEL_ENV; delete process.env.CLAUDE_KEY; });
+  const broken = site({ read: async () => { throw new TypeError('secret detail'); } });
+  const lastLine = async (ask) => (await ask({ input: 'x' })).lines.at(-1);
+
+  process.env.VERCEL_ENV = 'production';
+  assert.equal((await lastLine(broken)).forOwner, undefined);
+  process.env.VERCEL_ENV = 'preview';
+  assert.equal((await lastLine(broken)).forOwner, 'TypeError · secret detail');
+
+  delete process.env.ANTHROPIC_API_KEY;
+  assert.match((await lastLine(site())).forOwner, /Preview is ticked/);
+  process.env.CLAUDE_KEY = 'x';
+  assert.match((await lastLine(site())).forOwner, /under the name CLAUDE_KEY/);
+  process.env.VERCEL_ENV = 'production';
+  assert.equal((await lastLine(site())).forOwner, undefined);
+});
+
 test('requests that make no sense are refused', async () => {
   const ask = site();
   assert.equal((await ask({ input: '  ' })).lines[0].code, 'empty');

@@ -2,6 +2,7 @@ import { SiteError } from './errors.js';
 import { createLimits } from './limits.js';
 import { checkText, readSource } from './reader/index.js';
 import { writeSummary } from './writer/index.js';
+import { findKey } from './writer/problems.js';
 
 // The host stops everything at 300 seconds. Stopping first leaves time to say why.
 const TIME_LIMIT = 285_000;
@@ -21,7 +22,7 @@ export function createHandler({ read = readSource, write = writeSummary, limits 
     }
     try {
       const { input, file } = await readRequest(request);
-      if (!process.env.ANTHROPIC_API_KEY) throw new SiteError('not_set_up');
+      findKey(); // Without one there is no point in reading anything.
       const visitor = limits.forVisitor(request);
       await visitor.startTry();
 

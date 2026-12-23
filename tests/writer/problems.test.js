@@ -153,10 +153,12 @@ test('without a usable key, nothing is sent', async (t) => {
   assert.equal(claude.requests.length, 0);
 });
 
-test('spaces pasted around the key do no harm', async () => {
-  process.env.ANTHROPIC_API_KEY = ' test-key\n';
-  await summarize('honey-bees');
-  assert.equal(claude.requests[0].headers.authorization, 'Bearer test-key');
+test('slips while pasting the key do no harm', async () => {
+  for (const pasted of [' test-key\n', '"test-key"', 'ANTHROPIC_API_KEY=test-key', "ANTHROPIC_API_KEY = 'test-key'"]) {
+    process.env.ANTHROPIC_API_KEY = pasted;
+    await summarize('honey-bees');
+    assert.equal(claude.requests.at(-1).headers.authorization, 'Bearer test-key');
+  }
 });
 
 async function until(ready) {

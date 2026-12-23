@@ -169,6 +169,7 @@ textarea:focus-visible { outline-offset: 0; }
 .chosen { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; }
 .status:not(:empty), .problem:not(:empty) { margin-top: 1rem; }
 .problem { color: var(--accent); }
+.for-owner { display: block; margin-top: 0.6rem; color: var(--text); font-size: 0.95rem; overflow-wrap: anywhere; }
 
 #summary { display: flex; flex-direction: column; gap: 1.25rem; }
 [data-tool="done"] #ask { display: none; }

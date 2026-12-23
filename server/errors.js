@@ -16,30 +16,41 @@ const STATUS = {
 /**
  * A problem we understand and can explain to the visitor. `code` must be one of
  * the names under words.errors in settings.js; the words shown come from there.
+ * `advice` is for the owner only.
  */
 export class SiteError extends Error {
-  constructor(code, { values = {}, cause } = {}) {
+  constructor(code, { values = {}, cause, advice } = {}) {
     super(code, { cause });
     this.name = 'SiteError';
     this.code = code;
     this.values = values;
+    this.advice = advice;
   }
 
   get status() {
     return STATUS[this.code] ?? 500;
   }
 
-  /** The line sent to the page. It never includes the technical cause. */
+  /** The line sent to the page. Visitors never get the technical cause. */
   toLine() {
     const { errors } = settings.words;
     const code = Object.hasOwn(errors, this.code) ? this.code : 'unknown';
+    // On Vercel, only the owner can open a preview. It says what is wrong right on
+    // the page, because a beginner won't find it in the host's log.
+    const forOwner = process.env.VERCEL_ENV === 'preview' ? this.advice ?? describe(this.cause) : undefined;
     return {
       type: 'error',
       code,
       message: fill(errors[code], this.values),
       pasteInstead: PASTE_INSTEAD.has(code),
+      ...(forOwner && { forOwner }),
     };
   }
+}
+
+function describe(cause) {
+  if (!cause) return undefined;
+  return [cause.status, cause.name, cause.apiMessage ?? cause.message].filter(Boolean).join(' · ').slice(0, 500);
 }
 
 /** Puts values into words such as 'The limit is {limit}.' */

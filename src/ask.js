@@ -6,12 +6,16 @@ import { fill } from './words.js';
 const { errors } = settings.words;
 const LIMIT = settings.summarizer.longestText;
 
-/** Something the visitor should read about. `pasteInstead` means pasting the text would help. */
+/**
+ * Something the visitor should read about. `pasteInstead` means pasting the text would help.
+ * `forOwner` says what to fix, and only arrives in the owner's private preview.
+ */
 export class Problem extends Error {
-  constructor(code, { message = errors[code], pasteInstead = false } = {}) {
+  constructor(code, { message = errors[code], pasteInstead = false, forOwner = '' } = {}) {
     super(message);
     this.code = code;
     this.pasteInstead = pasteInstead;
+    this.forOwner = forOwner;
   }
 }
 
@@ -31,7 +35,8 @@ export async function askForSummary(request, { signal, onStage }) {
     });
     // The host's own error pages don't come as lines.
     if (!response.headers.get('content-type')?.includes('ndjson')) {
-      throw new Problem({ 413: 'too_big', 504: 'timeout' }[response.status] ?? 'unknown');
+      const reason = `${response.status} ${response.headers.get('x-vercel-error') ?? ''}`;
+      throw new Problem({ 413: 'too_big', 504: 'timeout' }[response.status] ?? 'unknown', { forOwner: reason });
     }
     for await (const line of readLines(response.body)) {
       if (line.type === 'stage') onStage(line.stage);
