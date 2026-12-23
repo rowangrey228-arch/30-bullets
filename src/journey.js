@@ -103,6 +103,7 @@ export async function startJourney({ onFail }) {
       document.activeElement.blur();
     }
     tool.classList.toggle('away', away);
+    tool.classList.toggle('ready', zoom.arrived);
   }
 }
 

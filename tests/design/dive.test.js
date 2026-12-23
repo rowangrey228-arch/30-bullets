@@ -287,17 +287,49 @@ test('the direction can be turned round in settings.js', () => {
   assert.ok(fly(inTheOtherDirection(strokes({}, START, 1500)), { motion: { scrollDownDivesIn: false } }).at(-1).depth > 0.4);
 });
 
+/** The bullets, long enough to scroll. Everything in this list happens over it. */
+const longList = () => ({ overflowY: 'auto', scrollHeight: 1000, clientHeight: 400, scrollTop: 0 });
+
 test('a list under the pointer scrolls first, and its last push doesn\'t move the camera', () => {
-  const list = { overflowY: 'auto', scrollHeight: 1000, clientHeight: 400, scrollTop: 0 };
-  const zoom = zoomAt(0);
+  const list = longList();
+  const zoom = zoomAt(1);
   const over = (at, deltaY) => send({ ...wheel(at, deltaY), target: list });
   assert.equal(over(100, 100).defaultPrevented, false);
-  assert.equal(zoom.target, 0);
+  assert.equal(zoom.target, 1);
   list.scrollTop = 600;
   assert.equal(over(200, 100).defaultPrevented, true);
-  assert.equal(zoom.target, 0, 'the push that moved the list ends with it');
+  assert.equal(zoom.target, 1, 'the push that moved the list ends with it');
   over(600, 100);
-  assert.ok(zoom.target > 0, 'the next push moves the camera');
+  assert.ok(zoom.target > 1, 'the next push moves the camera');
+  zoom.stop();
+});
+
+test('on the way to the tool its faint list stays still, and every push moves the camera', () => {
+  const over = (events) => events.map((event) => ({ ...event, target: longList() }));
+  // Four notches of the wheel, a swipe of a finger, and a key while the bullets are chosen.
+  const pushes = {
+    wheel: (at) => over(strokes({}, at, at + 200)),
+    finger: (at) => over(thumb(at, at + 1)),
+    key: (at) => [key(at, 'ArrowDown')],
+  };
+  for (const [name, push] of Object.entries(pushes)) {
+    for (const before of [0.78, 0.86, 0.95]) {
+      document.activeElement = { matches: () => false, ...longList() };
+      const zoom = zoomAt(before);
+      const flight = fly([...push(0), ...push(1000), ...push(2000)], { zoom, seconds: 4 });
+      assert.ok(flight.at(-1).depth >= TOOL_READY, `${name}: stuck at ${flight.at(-1).depth.toFixed(2)}, where the list is only half visible`);
+    }
+  }
+  document.activeElement = { matches: () => false };
+});
+
+test('who turns back while the camera is leaving the tool comes back, and doesn\'t scroll the list', () => {
+  const zoom = zoomAt(1);
+  send(key(0, 'PageUp'));
+  zoom.step(1 / 60);
+  assert.ok(zoom.depth > TOOL_READY && zoom.target < TOOL_READY);
+  assert.equal(zoom.arrived, false);
+  assert.equal(send({ ...wheel(500, 100), target: longList() }).defaultPrevented, true);
   zoom.stop();
 });
 

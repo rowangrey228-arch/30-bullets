@@ -88,17 +88,21 @@ export function startZoom({ introSeconds, scrollDownDivesIn } = settings.motion)
     speed = guideSpeed + (turn * swing - SETTLING * WEIGHT * off) * c - (off * swing + SETTLING * WEIGHT * turn) * s;
   };
 
+  /** Whether the tool is completely there and stays. On the way, everything moves the camera, and no list scrolls. */
+  const arrived = () => Math.min(depth, goal) >= TOOL_READY;
+
   const listening = new AbortController();
   const { signal } = listening;
   const way = scrollDownDivesIn ? 1 : -1;
-  listenToWheel((seconds, most) => push(seconds * way, most), signal);
-  listenToTouch((seconds, most) => push(seconds * way, most), signal);
-  listenToKeys(press, signal);
+  listenToWheel((seconds, most) => push(seconds * way, most), arrived, signal);
+  listenToTouch((seconds, most) => push(seconds * way, most), arrived, signal);
+  listenToKeys(press, arrived, signal);
 
   return {
     goTo,
     get depth() { return within(0, depth, DEEPEST); },
     get target() { return goal; },
+    get arrived() { return arrived(); },
 
     /** Moves the camera for one frame. */
     step(seconds) {
@@ -132,7 +136,7 @@ function scrollerAt(element, down) {
   return null;
 }
 
-function listenToWheel(push, signal) {
+function listenToWheel(push, arrived, signal) {
   let owner = null;
   let last = -Infinity;
   let rhythm = 0;       // a bit more than the longest gap between two movements lately
@@ -145,9 +149,9 @@ function listenToWheel(push, signal) {
     last = event.timeStamp;
     if (gap > PAUSE) owner = null;
 
-    // A list scrolls first. The push that moved it ends with it, so one long
-    // swipe can't throw the visitor out of the galaxy.
-    if (owner !== 'camera' && scrollerAt(event.target, event.deltaY > 0)) {
+    // In the tool, a list scrolls first. The push that moved it ends with it, so
+    // one long swipe can't throw the visitor out of the galaxy.
+    if (owner !== 'camera' && arrived() && scrollerAt(event.target, event.deltaY > 0)) {
       owner = 'list';
       return;
     }
@@ -171,12 +175,12 @@ function notches(deltaMode, deltaY) {
   return Math.sign(deltaY) * Math.max(size / [100, 3, 1][deltaMode], isNotch ? 1 : 0);
 }
 
-function listenToTouch(push, signal) {
+function listenToTouch(push, arrived, signal) {
   let touch = null;
   window.addEventListener('touchstart', (event) => {
     const [finger] = event.touches;
     touch = event.touches.length === 1
-      ? { from: finger.clientY, y: finger.clientY, time: event.timeStamp, target: event.target, owner: null, speed: 0 }
+      ? { from: finger.clientY, y: finger.clientY, time: event.timeStamp, inTool: arrived(), target: event.target, owner: null, speed: 0 }
       : null;
   }, { passive: true, signal });
 
@@ -186,7 +190,7 @@ function listenToTouch(push, signal) {
     const { clientY } = event.touches[0];
     if (!touch.owner) {
       if (Math.abs(clientY - touch.from) < 8) return;
-      touch.owner = scrollerAt(touch.target, clientY < touch.from) ? 'list' : 'camera';
+      touch.owner = touch.inTool && scrollerAt(touch.target, clientY < touch.from) ? 'list' : 'camera';
       touch.y = clientY;
     }
     const moved = (touch.y - clientY) / window.innerHeight;
@@ -206,7 +210,7 @@ function listenToTouch(push, signal) {
   window.addEventListener('touchcancel', end, { passive: true, signal });
 }
 
-function listenToKeys(press, signal) {
+function listenToKeys(press, arrived, signal) {
   let owner = null;
   window.addEventListener('keydown', (event) => {
     const seconds = KEYS[event.key];
@@ -216,7 +220,7 @@ function listenToKeys(press, signal) {
     if (event.key === ' ' && focused.matches('button, a, label')) return;
     const way = event.key === ' ' && event.shiftKey ? -seconds : seconds;
     if (!event.repeat) owner = null;
-    if (owner !== 'camera' && scrollerAt(focused, way > 0)) {
+    if (owner !== 'camera' && arrived() && scrollerAt(focused, way > 0)) {
       owner = 'list';
       return;
     }
