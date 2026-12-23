@@ -11,6 +11,7 @@ import { galaxy as galaxyColors } from './galaxy-colors.js';
 import { GalaxyPainter, turnGalaxy } from './galaxy.js';
 import { Glass } from './glass.js';
 import { placeMoon } from './moon-place.js';
+import { paintMoon } from './moon.js';
 import { makeNoise } from './noise.js';
 import { LENS, placeGalaxy } from './placing.js';
 import { ScreenPass } from './screen-pass.js';
@@ -96,6 +97,7 @@ export async function startScene(canvas, { level, titleStyle }) {
       moonPlace: value(new Vector4()),    // the direction to its middle, and its radius at distance 1
       moonAt: value(new Vector2()),       // its middle on the screen, counted like `lens`
       moonRadius: value(1),
+      ...await paintMoon(renderer),
       ...title.uniforms,
     });
     glass = new Glass(shared);
