@@ -28,9 +28,14 @@ export async function startSite({ port = 0, handle = createHandler() } = {}) {
   const summarize = toNodeHandler(handle);
 
   const server = createServer(async (req, res) => {
-    const { pathname } = new URL(req.url, 'http://localhost');
+    let pathname;
+    try {
+      pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
+    } catch {
+      return res.writeHead(404, sameAsHost).end('Not found'); // Such as /50%, which is no address.
+    }
     if (pathname === '/api/summarize') return summarize(req, res);
-    const file = join(DIST, normalize(decodeURIComponent(pathname === '/' ? '/index.html' : pathname)));
+    const file = join(DIST, normalize(pathname === '/' ? '/index.html' : pathname));
     try {
       if (!file.startsWith(DIST + sep)) throw new Error('outside the site');
       const content = await readFile(file);
