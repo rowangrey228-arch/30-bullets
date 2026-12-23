@@ -1,6 +1,6 @@
-// Makes the patterns that the clouds are built of once, at the start: a map of the
-// cloud layer, a 3D block with its big shapes, and two smaller 3D blocks with the
-// billows and the finest detail on them. Nothing is downloaded.
+// Makes the patterns that the clouds are built of, once, at the start: a map of the
+// cloud layer, and three 3D blocks with the big shapes, the billows on them and
+// the finest detail. Nothing is downloaded.
 import {
   ClampToEdgeWrapping, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, RGBAFormat,
   WebGL3DRenderTarget, WebGLRenderTarget,
@@ -9,29 +9,32 @@ import { ScreenPass } from './screen-pass.js';
 import noise from './shaders/noise.glsl?raw';
 import mapShader from './shaders/map.glsl?raw';
 import massShader from './shaders/cloud-mass.glsl?raw';
+import shapeShader from './shaders/cloud-shape.glsl?raw';
 import shapesShader from './shaders/shapes.glsl?raw';
 import fineShader from './shaders/shapes-fine.glsl?raw';
 
 const tiling = {
-  format: RGBAFormat, wrapS: RepeatWrapping, wrapT: RepeatWrapping, wrapR: RepeatWrapping,
+  format: RGBAFormat, wrapS: RepeatWrapping, wrapT: RepeatWrapping,
   magFilter: LinearFilter, minFilter: LinearMipmapLinearFilter, generateMipmaps: true, depthBuffer: false,
 };
+const LAYERS = 64;         // of the big shapes, from the lowest cloud to the highest
 
 export async function makeNoise(renderer, size) {
   const map = new WebGLRenderTarget(512, 512, { ...tiling, type: HalfFloatType });
-  const billows = block(size, size, size);
-  const fine = block(size / 2, size / 2, size / 2);
-  // Its layers lie on top of each other, from the lowest cloud to the highest.
-  const mass = block(size, size, size / 2, { type: HalfFloatType, wrapR: ClampToEdgeWrapping });
+  const billows = block(size);
+  const fine = block(size / 2);
+  const mass = new WebGL3DRenderTarget(size, size, LAYERS, {
+    ...tiling, type: HalfFloatType, wrapR: ClampToEdgeWrapping, minFilter: LinearFilter, generateMipmaps: false,
+  });
 
   const slice = { value: 0 };
   const above = new ScreenPass({ shader: noise + mapShader });
   const cuts = [
     [billows, new ScreenPass({ shader: noise + shapesShader, uniforms: { slice } })],
     [fine, new ScreenPass({ shader: noise + fineShader, uniforms: { slice } })],
-    [mass, new ScreenPass({ shader: noise + massShader, uniforms: { slice, map: { value: map.texture } } })],
+    [mass, new ScreenPass({ shader: noise + massShader, uniforms: { slice, map: { value: map.texture } }, defines: sizes() })],
   ];
-  await Promise.all([above, ...cuts.map(([, cut]) => cut)].map((pass) => pass.prepare(renderer)));
+  await Promise.all([above, ...cuts.map(([, cut]) => cut)].map((part) => part.prepare(renderer)));
 
   above.draw(renderer, map);
   above.dispose();
@@ -47,6 +50,13 @@ export async function makeNoise(renderer, size) {
   return { shapes: { billows: billows.texture, fine: fine.texture, mass: mass.texture }, map: map.texture };
 }
 
-function block(width, height, depth, options = {}) {
-  return new WebGL3DRenderTarget(width, height, depth, { ...tiling, mipmapsAutoUpdate: false, ...options });
+function block(size) {
+  return new WebGL3DRenderTarget(size, size, size, { ...tiling, wrapR: RepeatWrapping, mipmapsAutoUpdate: false });
+}
+
+/** The size of the block of big shapes, as cloud-shape.glsl says it. */
+function sizes() {
+  return Object.fromEntries(['SEA', 'ROOF', 'FLOOR'].map((name) => [
+    name, new RegExp(`float ${name} = (-?[\\d.]+)`).exec(shapeShader)[1],
+  ]));
 }

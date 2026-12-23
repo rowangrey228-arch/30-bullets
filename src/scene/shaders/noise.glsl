@@ -49,21 +49,3 @@ float heads(vec3 p, int cells) {
   }
   return highest;
 }
-
-// Round domes of different sizes pressed together, like cauliflower. 0 to 1.
-float domes(vec3 p, int cells) {
-  p *= float(cells);
-  ivec3 i = ivec3(floor(p));
-  vec3 f = fract(p);
-  float highest = 0.0;
-  for (int z = -1; z <= 1; z++)
-  for (int y = -1; y <= 1; y++)
-  for (int x = -1; x <= 1; x++) {
-    ivec3 near = ivec3(x, y, z);
-    vec3 dome = random3(wrap(i + near, cells) + cells * 131);
-    vec3 away = vec3(near) + dome - f;
-    float size = 0.72 + 0.28 * fract(dome.x * 7.3 + dome.y * 3.1);
-    highest = max(highest, size - dot(away, away));
-  }
-  return highest;
-}

@@ -1,24 +1,25 @@
 // One layer of the 3D block that holds the big shapes of the clouds, from below to above:
 // red = how deep inside a cloud (negative: how far outside), green = how much it
-// billows (1) or frays (0), blue = how thick it is.
+// billows (1) or frays (0), blue = how thick the clouds are here, alpha = soft swells.
 in vec2 uv;
 out vec4 color;
 uniform float slice;
 uniform sampler2D map;
 
-const float SEA = 24.0;       // the pattern repeats after this distance
-const float ROOF = 4.6;       // nothing is higher than this
-const float FLOOR = -4.2;     // and nothing lower than this
-const float BETWEEN = -0.85;  // above this height lies the sea of clouds, below it a broken second layer
+const float BETWEEN = -1.15;  // above: the sea of clouds. Below: the thinner layer under it
 
-bool second;
+bool below;
 
 // How high the heaps reach at a place, and in y how much they billow.
-vec2 topAt(vec2 at) {
-  vec4 m = textureLod(map, second ? at.yx / SEA + 0.37 : at / SEA, 0.0);
-  if (second) return vec2(mix(-3.2, -2.0 + m.r * 0.9, smoothstep(0.42, 0.62, m.g)), 0.6);
+vec2 topAt(vec2 sea) {
+  if (below) {
+    vec4 m = textureLod(map, sea.yx / SEA + 0.37, 0.0);
+    return vec2(mix(-3.9, -2.7 + m.r * 1.2, smoothstep(0.36, 0.58, m.g)), 0.6);
+  }
+  vec4 m = textureLod(map, sea / SEA, 0.0);
   float heap = m.r * m.r * (3.0 - 2.0 * m.r);
-  return vec2(mix(-0.8, 0.15 + heap * mix(0.9, 2.1, m.b), smoothstep(0.30, 0.50, m.g)), mix(0.4, 1.0, m.b));
+  float top = 0.15 + heap * mix(0.9, 2.1, m.b) + smoothstep(0.75, 1.0, m.b) * smoothstep(0.35, 0.8, m.r) * 0.6;
+  return vec2(mix(-0.9, top, smoothstep(0.30, 0.50, m.g)), mix(0.45, 1.0, m.b));
 }
 
 float join(float a, float b, float soft) {
@@ -33,7 +34,7 @@ float lobes(vec3 p, int cells, float bottom) {
   float most = -9.0;
   for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
     ivec2 here = cell + ivec2(x, y);
-    vec3 dice = random3(ivec3(wrap(ivec3(here, 0), cells).xy, cells + (second ? 7 : 0)));
+    vec3 dice = random3(ivec3(wrap(ivec3(here, 0), cells).xy, cells + (below ? 7 : 0)));
     vec2 middle = (vec2(here) + dice.xy) * wide;
     vec2 top = topAt(middle);
     float r = wide * mix(0.30, 0.72, fract(dice.z * 7.7)) * smoothstep(bottom - 0.1, bottom + 0.5, top.x);
@@ -68,9 +69,9 @@ float pieces(vec3 p) {
 
 void main() {
   vec3 p = vec3(uv.x * SEA, mix(FLOOR, ROOF, slice), uv.y * SEA);
-  second = p.y < BETWEEN;
+  below = p.y < BETWEEN;
   vec4 m = textureLod(map, p.xz / SEA, 0.0);
-  float bottom = second ? -2.75 + 0.3 * m.a : -0.35 - 0.3 * m.a;
+  float bottom = below ? -3.5 + 0.3 * m.a : -0.2 - 0.35 * m.a + 0.2 * m.r;
   vec2 top = topAt(p.xz);
   const float near = 0.12;
   vec2 slope = vec2(topAt(p.xz + vec2(near, 0.0)).x - topAt(p.xz - vec2(near, 0.0)).x,
@@ -79,7 +80,13 @@ void main() {
   depth = join(depth, lobes(p, 15, bottom), 0.14);
   depth = join(depth, lobes(p, 28, bottom), 0.09);
   depth = min(depth, p.y - bottom);
-  float billows = second ? 0.55 : smoothstep(bottom, bottom + 0.8, p.y);
-  float loose = pieces(p) - 0.12 * smoothstep(-0.4, 0.6, p.y) * 9.0;
-  color = vec4(max(depth, loose), mix(0.15, billows, smoothstep(-0.05, 0.05, depth - loose)), 1.0, 1.0);
+  float height = clamp((p.y - bottom) / max(top.x - bottom, 0.3), 0.0, 1.0);
+  float billows = smoothstep(0.05, 0.55, height) * top.y;
+
+  float loose = pieces(p) - smoothstep(-0.2, 0.8, p.y);
+  billows = mix(0.1, billows, smoothstep(-0.05, 0.05, depth - loose));
+  depth = max(depth, loose);
+
+  float swells = 0.5 + 0.5 * hills(vec3(uv, 0.0) + vec3(0.0, 0.0, p.y / SEA), 7);
+  color = vec4(depth, billows, 1.0, swells);
 }
