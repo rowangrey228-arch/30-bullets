@@ -1,12 +1,18 @@
-// The sky as a small picture of its colors, so that the scene only has to look them up:
-// from the horizon (left) to straight above (right), and from the side away from the sun to the sun's side.
+// The sky as two small pictures, so that the scene only has to look them up: its colors, and the thin clouds in it.
 import { DataTexture, DataUtils, HalfFloatType, LinearFilter, MathUtils, RGBAFormat } from 'three';
 import { lightFor, skyAwayFromSun, skyNearSun } from './colors.js';
 import { curveThrough } from './curve.js';
+import { paintHighClouds } from './high-clouds.js';
 
 const WIDTH = 256;
 
+/** What sky.glsl needs, by name. */
 export function makeSky() {
+  return { sky: { value: paintColors() }, highClouds: { value: paintHighClouds() } };
+}
+
+/** From the horizon (left) to straight above (right), and from the side away from the sun to the sun's side. */
+function paintColors() {
   const data = new Uint16Array(WIDTH * 2 * 4);
   [skyAwayFromSun, skyNearSun].forEach((stops, row) => {
     // The colors change evenly for the eye when the logarithm of the light does.

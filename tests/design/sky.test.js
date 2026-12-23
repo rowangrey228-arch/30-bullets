@@ -39,7 +39,7 @@ test('more light is never darker, and bright white keeps its detail', () => {
 });
 
 test('the sky is blue, with only a breath of warmth at the horizon', () => {
-  const { image: { data, width, height } } = makeSky();
+  const { sky: { value: { image: { data, width, height } } } } = makeSky();
   for (let y = 0; y < height; y += 1) {
     let before = Infinity;
     for (let x = 0; x < width; x += 1) {
