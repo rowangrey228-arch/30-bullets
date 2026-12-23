@@ -87,7 +87,8 @@ async function checkFile() {
   try {
     settings = (await import(FILE)).default;
   } catch (error) {
-    const line = findBrokenLine(readFileSync(FILE, 'utf8'));
+    // Words without any quote marks count as an unknown name, and that error knows its own line.
+    const line = findBrokenLine(readFileSync(FILE, 'utf8')) ?? /settings\.js:(\d+)/.exec(error.stack)?.[1];
     return [
       `The file can't be read${line ? `. The mistake is on or just above line ${line}` : ''}.`,
       'The usual causes: a missing quote mark, a missing comma at the end of a line, or an apostrophe without a \\ before it.',

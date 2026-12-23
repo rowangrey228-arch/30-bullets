@@ -22,13 +22,13 @@ export function keyAdvice(key) {
   return `Claude doesn't accept the saved key. Most likely ${reason}. ${NEW_KEY}`;
 }
 
-const MONEY_ADVICE = 'Add credit at https://platform.claude.com/spending/billing, or raise your limit at '
-  + 'https://platform.claude.com/spending/spend-limits.';
+const MONEY_ADVICE = 'Your Claude credit is used up. Buy more at https://platform.claude.com/spending/billing. If there is '
+  + 'still credit, raise the monthly amount you once set at https://platform.claude.com/spending/spend-limits.';
 
 /** The key, without the slips that happen while pasting: spaces, quote marks, or its name in front. */
 export function findKey() {
-  const key = (process.env.ANTHROPIC_API_KEY ?? '').trim()
-    .replace(/^ANTHROPIC_API_KEY\s*=\s*/, '').replace(/^["'`]+|["'`]+$/g, '').trim();
+  const key = (process.env.ANTHROPIC_API_KEY ?? '')
+    .replace(/^["'`\s]*(?:ANTHROPIC_API_KEY\s*=)?["'`\s]*|["'`\s]+$/g, '');
   if (key) return key;
 
   const similar = Object.keys(process.env).find((name) => name !== 'ANTHROPIC_API_KEY'

@@ -17,6 +17,23 @@ test('one web address is a link, with or without https://', () => {
   ]) assert.equal(linkIn(input), link, input);
 });
 
+test('small slips in a link are forgiven', () => {
+  for (const input of [
+    'https//example.com/bees', 'https:/example.com/bees', 'https:example.com/bees', '//example.com/bees',
+    'https://https://example.com/bees', 'Look at this: https//example.com/bees', 'https://example.com/bees，', 'https://example.com/bees。',
+  ]) assert.equal(linkIn(input), 'https://example.com/bees', input);
+  assert.equal(linkIn('http//example.com/old'), 'http://example.com/old');
+  // Not every two slashes are a slip.
+  assert.equal(linkIn('total = 3; //this.value is never used'), null);
+  assert.equal(linkIn('// bees.sort() puts the oldest bee first, and bees.pop() takes the youngest'), null);
+});
+
+test('a film title keeps its exclamation mark, a sentence loses it', () => {
+  assert.equal(linkIn('https://en.wikipedia.org/wiki/Mamma_Mia!'), 'https://en.wikipedia.org/wiki/Mamma_Mia!');
+  assert.equal(linkIn('Read this: https://en.wikipedia.org/wiki/Bee!'), 'https://en.wikipedia.org/wiki/Bee');
+  assert.equal(linkIn('https://example.com/bees!'), 'https://example.com/bees');
+});
+
 test('a bracket at the end stays when it belongs to the address', () => {
   assert.equal(linkIn('https://en.wikipedia.org/wiki/Bee_(disambiguation)'), 'https://en.wikipedia.org/wiki/Bee_(disambiguation)');
   assert.equal(linkIn('A page about bees (https://en.wikipedia.org/wiki/Bee)'), 'https://en.wikipedia.org/wiki/Bee');

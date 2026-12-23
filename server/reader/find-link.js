@@ -17,15 +17,21 @@ const LONE_LINK = /^(?:(?:[\p{L}\p{N}_-]+\.)+(?:\p{L}{2,}|xn--[a-z\d-]+)|\d{1,3}
 
 const HAS_SCHEME = /^[a-z][a-z\d+.-]*:\/\//i;
 
+// Slips that happen while copying: https//site.com, https:/site.com, //site.com and https://https://site.com
+const SLIP = /(?<![^\s<("'“‘])(?:https?:\/\/)?(https?)(?::\/{0,2}|\/\/)(?=[\p{L}\p{N}-]+\.[^\s.])|^\/\/(?=[^\s/]+\.\S+$)/giu;
+
+// Copied on its own, the title of a film such as "Mamma Mia!" really ends that way.
+const WIKI_TITLE = /^\S+\/wiki\/[^\s?#]+[!！]$/;
+
 /**
  * Decides what the visitor pasted. Returns the link as a URL, or null when it is
  * a text to summarize.
  */
 export function findLink(input) {
-  const text = cleanText(input);
+  const text = cleanText(input).replace(SLIP, (_, scheme = 'https') => `${scheme}://`);
   if (!text) throw new SiteError('empty');
 
-  const lone = trimEnds(text);
+  const lone = WIKI_TITLE.test(text) ? text : trimEnds(text);
   const isLone = LONE_LINK.test(lone) || (HAS_SCHEME.test(lone) && !/\s/.test(lone));
   // A PDF open in a browser add-on has the real address inside the add-on's own.
   if (isLone && !lone.startsWith('chrome-extension:')) return toUrl(lone);
@@ -47,7 +53,7 @@ function toUrl(link) {
 /** Takes off quotes and punctuation that belong to the sentence, not to the link. */
 function trimEnds(found) {
   let link = found.replace(/^[<("'“‘]+/, '');
-  while (/[.,;:!?'"”’>\])}*…]$/.test(link)) {
+  while (/[.,;:!?'"”’>\])}*…，。、；：！？）】」』》]$/.test(link)) {
     // Wikipedia addresses can really end in a bracket: /wiki/Bee_(disambiguation)
     if (link.endsWith(')') && link.split('(').length >= link.split(')').length) break;
     link = link.slice(0, -1);

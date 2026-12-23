@@ -38,6 +38,7 @@ export function readPage({ html, status, url: address, askedUrl, seen = [], firs
   const byline = isOneArticle ? findByline(document, url, notes.works) : {};
   const heading = document.querySelector('h1')?.textContent ?? '';
   const asksPassword = document.querySelector('input[type="password"]') !== null;
+  const asksEmail = document.querySelector('input[type="email"], input[name*="email" i], input[name*="user" i]') !== null;
 
   // From here on the document loses everything around the article.
   const picked = pickArticle(document, html);
@@ -47,7 +48,7 @@ export function readPage({ html, status, url: address, askedUrl, seen = [], firs
   const copy = /<\w+[^>]*>/.test(notes.body) ? toText(openPage(notes.body).body) : notes.body;
   const text = copy.length > picked.length * 1.3 ? copy : picked;
   const wall = findWall({
-    text, wholePage, html, title: `${title}\n${heading}`, asksPassword, url, askedUrl: new URL(askedUrl), number,
+    text, wholePage, html, title: `${title}\n${heading}`, asksPassword, asksEmail, url, askedUrl: new URL(askedUrl), number,
   });
   if (wall) throw new SiteError(wall);
   return { title, ...byline, text, nextPage };

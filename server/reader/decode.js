@@ -1,12 +1,17 @@
+import { SiteError } from '../errors.js';
+
 const MARKS = [
   { bytes: [0xEF, 0xBB, 0xBF], name: 'utf-8' },
   { bytes: [0xFE, 0xFF], name: 'utf-16be' },
   { bytes: [0xFF, 0xFE], name: 'utf-16le' },
 ];
 
+// The letters and signs that the old Western alphabet has beyond plain English.
+const WESTERN_SIGNS = /[\u0080-\u009F\u00A1-\u00FF€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ]{4,}/g;
+
 /** Turns the bytes of a page into text, using the alphabet the page was written in. */
 export function decodeText(bytes, contentType = '') {
-  const mark = MARKS.find((one) => one.bytes.every((byte, index) => bytes[index] === byte));
+  const mark = findMark(bytes);
   if (mark) return new TextDecoder(mark.name).decode(bytes);
 
   // Some pages name the wrong alphabet. Bytes that form proper UTF-8 letters are
@@ -17,13 +22,40 @@ export function decodeText(bytes, contentType = '') {
     } catch { /* Not UTF-8. Go by the name instead. */ }
   }
 
+  // Many servers call every page Western without looking. If that gives nonsense, the page itself may know better.
   const start = Buffer.from(bytes.subarray(0, 4096)).toString('latin1');
-  const name = /charset\s*=\s*["']?([\w:-]+)/i.exec(contentType)?.[1]
-    ?? /<meta[^>]+charset\s*=\s*["']?([\w:-]+)/i.exec(start)?.[1]
-    ?? /^\s*<\?xml[^>]+encoding\s*=\s*["']([\w:-]+)/i.exec(start)?.[1];
-  try {
-    return new TextDecoder(name ?? 'windows-1252').decode(bytes);
-  } catch {
-    return new TextDecoder('windows-1252').decode(bytes);
+  const names = [
+    /charset\s*=\s*["']?([\w:-]+)/i.exec(contentType),
+    /<meta[^>]+charset\s*=\s*["']?([\w:-]+)/i.exec(start),
+    /^\s*<\?xml[^>]+encoding\s*=\s*["']([\w:-]+)/i.exec(start),
+  ].map((found) => found?.[1]);
+  for (const name of [...names.filter(Boolean), 'windows-1252']) {
+    const text = decodeAs(name, bytes);
+    if (text !== null && !isNonsense(text)) return text;
   }
+  throw new SiteError('no_text');
+}
+
+/** Files from old Windows programs use two bytes for every letter. */
+export function isUtf16(bytes, contentType) {
+  return /utf-16/i.test(findMark(bytes)?.name ?? contentType);
+}
+
+function findMark(bytes) {
+  return MARKS.find((one) => one.bytes.every((byte, index) => bytes[index] === byte));
+}
+
+function decodeAs(name, bytes) {
+  try {
+    return new TextDecoder(name).decode(bytes);
+  } catch {
+    return null; // Not the name of an alphabet.
+  }
+}
+
+/** Russian or Chinese read as Western letters looks like "Ïðèâåò": word after word of nothing but accents. */
+function isNonsense(text) {
+  const oldJapanese = text.includes('\x1B$');
+  const runs = (text.match(WESTERN_SIGNS) ?? []).filter((run) => new Set(run).size > 2);
+  return oldJapanese || runs.length >= 20;
 }

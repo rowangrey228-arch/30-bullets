@@ -37,7 +37,7 @@ test('the first lines in front of a paywall are recognized in many languages', (
   for (const notice of [
     'Subscribe to continue reading', 'Already a subscriber? Log in to keep reading.', 'This article is for subscribers only.',
     'Create a free account to read the full story.', "You've reached your limit of free articles.",
-    'This post is for paid subscribers', 'Get full access to this article', 'This is a preview of subscription content',
+    'This post is for paid subscribers', 'Become a supporter to unlock the rest of this piece.', 'Get full access to this article', 'This is a preview of subscription content',
     'Nur für Abonnenten', 'Jetzt anmelden und weiterlesen', 'Um diesen Artikel zu lesen, brauchen Sie ein Abo.',
     'Cet article est réservé aux abonnés', 'Il vous reste 72.5% de cet article à lire', 'Abonnez-vous pour lire la suite',
     'Contenido exclusivo para suscriptores', 'Suscríbete para seguir leyendo', 'Conteúdo exclusivo para assinantes',
@@ -54,6 +54,7 @@ test('an open article that only advertises a subscription is read', () => {
   for (const advert of [
     'Subscribe to our newsletter', 'Subscribe for $1 a week', 'Support independent journalism. Become a member.',
     'Sign up for free', 'Members of the club met on Friday to talk about the new hives.',
+    'Our supporters keep this site free. Help us unlock the secrets of the hive.',
   ]) assert.ok(read(story(12, `<div class="offer"><p>${advert}</p></div>`)).text, advert);
   // Even the exact words are fine at the end of a long text, as some sites leave them in.
   assert.ok(read(story(120, '<div class="offer"><p>Subscribe to continue reading</p></div>')).text);

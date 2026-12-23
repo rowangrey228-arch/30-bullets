@@ -9,6 +9,9 @@ const LOGIN_ADDRESS = /(?:^|[/._-])(?:log-?in|sign-?in|sso|authwall|oauth2?|acco
 const CONSENT_ADDRESS = /consent|cookie-?wall|privacy-?(?:gate|wall)/i;
 const COOKIE_WORDS = /cookie|tracking|personal data|IP address/i;
 const CONSENT_WORDS = /consent|privacy|partner|purpose|preferences|advertis|einwillig|datenschutz|zweck|werbung|confidentialit|finalit|publicit|privacidad|toestemming|samtyck|samtykk/i;
+const LOGIN_TITLE = /^(?:(?:sign|log)[ -]?in(?:to)?\b|anmelden\b|connexion\b|iniciar sesión|accedi\b|ログイン|登录|登入|로그인|вход)/im;
+const SWITCH_WORDS = 'enabl|(?:turn|switch)(?:ed)? o(?:n|ff)|requir|need|without|disabl|aktivier|\\bactiv|habilit|abilit|включ|有効|启用|啟用';
+const SCRIPT_NOTICE = new RegExp(`(?:${SWITCH_WORDS})[^.\\n]{0,40}javascript|javascript[^.\\n]{0,40}(?:${SWITCH_WORDS})`, 'i');
 const GONE_WORDS = /\b404\b|not found|no longer (?:available|exists)|doesn't exist|nicht gefunden|introuvable|no encontrada|não encontrada|non trovata|niet gevonden|見つかりません|找不到|не найдена/i;
 
 // Lines such as "scan_012.jpg" and "35.3K" fill a page about a download, but say nothing.
@@ -29,17 +32,19 @@ export function problemWith(status, html, wholePage) {
  * Finds out whether the page only stands in front of the real one. These signs
  * appear on normal pages too, so they only count when there is little to read.
  */
-export function findWall({ text, wholePage, html, title, asksPassword, url, askedUrl, number }) {
+export function findWall({ text, wholePage, html, title, asksPassword, asksEmail, url, askedUrl, number }) {
   const prose = proseIn(text);
   const place = `${url.hostname}${url.pathname}`;
   const movedTo = (pattern) => pattern.test(place) && !pattern.test(`${askedUrl.hostname}${askedUrl.pathname}`);
 
   if (prose < 3000 && movedTo(LOGIN_ADDRESS)) return 'needs_login';
   if (prose < 3000 && movedTo(CONSENT_ADDRESS)) return 'blocked';
-  if (isCookieNotice(text)) return 'blocked';
+  if (isNotice(text, COOKIE_WORDS, CONSENT_WORDS)) return 'blocked';
+  if (prose < 600 && isNotice(text, SCRIPT_NOTICE)) return 'no_text';
   if (prose < 600 && isBotCheck(html, `${title}\n${wholePage}`)) return 'blocked';
   if (prose < 600 && GONE_WORDS.test(title)) return 'broken_link';
   if (prose < 300 && asksPassword) return 'needs_login';
+  if (prose < 600 && asksEmail && LOGIN_TITLE.test(title)) return 'needs_login';
   // The last part of a long article may well be short.
   return number === 1 && hasTooLittle(text, prose) ? 'no_text' : null;
 }
@@ -48,10 +53,11 @@ function isBotCheck(html, wholePage) {
   return amountOf(wholePage) < 3000 && (CHECK_CODE.test(html) || CHECK_WORDS.test(wholePage));
 }
 
-function isCookieNotice(text) {
+/** True for a short text that is mostly about cookies, or about switching something on. */
+function isNotice(text, ...signs) {
   if (text.length > 5000) return false;
   const lines = text.split('\n').filter((line) => line.length > 80);
-  const notices = lines.filter((line) => COOKIE_WORDS.test(line) && CONSENT_WORDS.test(line));
+  const notices = lines.filter((line) => signs.every((sign) => sign.test(line)));
   return notices.length > lines.length / 2;
 }
 

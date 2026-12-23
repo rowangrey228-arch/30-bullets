@@ -12,6 +12,7 @@ const NOTICES = new RegExp([
   '(?:subscriber|member)s?[- ](?:only|exclusive) (?:article|story|content|post)',
   `(?:unlock|access|read|view) (?:the )?(?:full|whole|entire|complete|rest of (?:the|this)|this) (?:article|story|post|text|report|content)[^\\n]{0,80}${ASK}`,
   `${ASK}[^\\n]{0,60}(?:unlock|access|read|view) (?:the )?(?:full|whole|entire|complete|rest of (?:the|this)|this) (?:article|story|post|text|report|content)`,
+  'unlock (?:the rest of )?this (?:article|story|post|piece|essay|interview|newsletter|content)',
   'preview of (?:subscription|premium|subscriber|member) content',
   'access through your institution|(?:rent|buy|purchase) (?:or buy )?this article|get full access to this article',
   "you(?:'ve| have) (?:reached|hit|used|read)[^\\n]{0,50}(?:article limit|free (?:article|stor|preview))",

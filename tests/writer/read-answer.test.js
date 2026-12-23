@@ -37,6 +37,26 @@ test('other bullet marks, blank lines and dividers make no difference', () => {
   assert.deepEqual(bulletsOf('Title\n---\n  - One\n  -   Two\n-\n- Three  \n***\n'), expected);
 });
 
+test('a list with other marks is read too', () => {
+  for (const mark of [(n) => `${n}. `, (n) => `${n}) `, () => '– ', () => '—', () => '-']) {
+    const list = ['Bees dance', '-5°C was recorded', '1984 was cold'].map((fact, i) => `${mark(i + 1)}${fact}`).join('\n');
+    const { title, bullets, note } = readAnswer(`10 facts about bees\n\n${list}\n\nNote: Only 3 points.`);
+    assert.deepEqual({ title, bullets, note }, {
+      title: '10 facts about bees', bullets: ['Bees dance', '-5°C was recorded', '1984 was cold'], note: 'Only 3 points.',
+    }, list);
+  }
+  assert.deepEqual(bulletsOf('```\nTitle\n———\n- 7. Symphony by Beethoven\n- Two\n———\n```'), ['7. Symphony by Beethoven', 'Two']);
+});
+
+test('an introduction is not the title', () => {
+  for (const above of ['Here are the 30 points:\n\nBees', '**Here is the summary:**\nBees', 'Bees\n\nThe main points:', '```\nBees']) {
+    const { title, bullets } = readAnswer(`${above}\n\n- One:\n  two\n- Three`);
+    assert.deepEqual({ title, bullets }, { title: 'Bees', bullets: ['One: two', 'Three'] }, above);
+  }
+  assert.equal(readAnswer('Bees: a history of honey\n- One').title, 'Bees: a history of honey');
+  assert.equal(readAnswer('Bees:\n- One').title, 'Bees:');
+});
+
 test('a bullet can run over several lines', () => {
   assert.deepEqual(
     bulletsOf('Title\n- The coldest night of the winter was\n  12 January, when\n-5°C was recorded\n- Two'),

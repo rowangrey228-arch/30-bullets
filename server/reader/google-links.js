@@ -31,7 +31,11 @@ function unwrapOnce(url) {
   if (!google) return null;
   const service = google[1] ?? 'www';
   if (service === 'consent') return linkIn('continue');
-  if (service === 'translate') return linkIn('u');
+  if (service === 'translate') {
+    const page = linkIn('u');
+    if (!page) throw new SiteError('no_text'); // A text typed into Google Translate, not a translated page.
+    return page;
+  }
   if (service === 'scholar') {
     if (pathname.startsWith('/scholar_url')) return linkIn('url');
     if (pathname === '/scholar') throw new SiteError('google_search');

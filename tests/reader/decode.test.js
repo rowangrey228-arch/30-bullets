@@ -30,6 +30,21 @@ test('a mark at the start of the file beats everything else', () => {
   assert.equal(decodeText(joined(bytes(0xFE, 0xFF), Buffer.from('蜂蜜', 'utf16le').swap16())), '蜂蜜');
 });
 
+test('a page that hides its alphabet is refused, not guessed', () => {
+  // "Пчелы летают над полем" (bees fly over the field) in windows-1251, and "蜂は花を好む" in EUC-JP.
+  const russian = Buffer.from('cff7e5ebfb20ebe5f2e0fef220ede0e420efeeebe5ec20'.repeat(12), 'hex');
+  const japanese = Buffer.from('cbaaa4cfb2d6a4f2b9a5a4e020'.repeat(30), 'hex');
+  for (const text of [russian, japanese, Buffer.from('\x1B$BK*$O2V$r9%$`\x1B(B'.repeat(5), 'latin1')]) {
+    assert.throws(() => decodeText(text), { code: 'no_text' });
+  }
+  // The server says "Western" without looking, but the page itself knows better.
+  const page = joined('<meta charset="windows-1251">', russian);
+  assert.match(decodeText(page, 'text/html; charset=iso-8859-1'), /Пчелы летают над полем/);
+  // Western texts with many accents and signs are fine.
+  const french = Buffer.from('« Où étaient-ils ? » … — ¡¿Él?! ÀÉÈ ———— ····· “É” '.normalize(), 'latin1');
+  assert.ok(decodeText(Buffer.concat(Array(50).fill(french))));
+});
+
 test('the alphabet survives the whole way from the site to the text', async () => {
   const sentence = 'Los panales están llenos de miel y las abejas vuelven al atardecer. '.repeat(5);
   const page = `<title>Señales</title><article><h1>Señales</h1><p>${sentence}</p></article>`;
@@ -37,4 +52,16 @@ test('the alphabet survives the whole way from the site to the text', async () =
   const { title, text } = await readSource('https://example.com/', { dispatcher: web.dispatcher });
   assert.equal(title, 'Señales');
   assert.match(text, /están llenos/);
+});
+
+test('text files from old Windows programs are read', async () => {
+  const text = 'Die Bienen fliegen über das Feld und kommen am Abend zurück. '.repeat(3);
+  const wide = Buffer.from(text, 'utf16le');
+  const web = fakeWeb({
+    'https://example.com/marked.txt': { type: 'text/plain', body: joined(bytes(0xFF, 0xFE), wide) },
+    'https://example.com/named.txt': { type: 'text/plain; charset=UTF-16LE', body: wide },
+  });
+  for (const name of ['marked', 'named']) {
+    assert.equal((await readSource(`https://example.com/${name}.txt`, { dispatcher: web.dispatcher })).text, text.trim());
+  }
 });

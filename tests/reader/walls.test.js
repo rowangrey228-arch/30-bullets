@@ -45,6 +45,8 @@ test('a login page is never taken for the page behind it', async () => {
     'https://accounts.example.com/login?next=/private': story(8),
     'https://example.com/how-to-login': story(8),
   });
+  const onlyEmail = `<title>Log in</title><form><input type="email"></form><p>${'By continuing you agree to our terms of service and privacy policy. '.repeat(4)}</p>`;
+  refuses(onlyEmail, 'needs_login');
   await assert.rejects(readSource('https://example.com/private', { dispatcher: web.dispatcher }), { code: 'needs_login' });
   // A page about logging in that was asked for is fine.
   assert.ok(await readSource('https://example.com/how-to-login', { dispatcher: web.dispatcher }));
@@ -64,6 +66,9 @@ test('a cookie wall is never taken for the page behind it', () => {
 test('pages with nothing to read say so', () => {
   refuses('<title>App</title><div id="root"></div><noscript>You need to enable JavaScript to run this app.</noscript>', 'no_text');
   refuses('<title>Photos</title><main><h1>Photos</h1><img src="1.jpg"><img src="2.jpg"><a href="/next">Next</a></main>', 'no_text');
+  const notice = 'This website requires JavaScript to show its content. Please enable JavaScript in your browser and load the page again. ';
+  refuses(`<title>Bees</title><p>${notice.repeat(3)}</p>`, 'no_text');
+  assert.ok(read(`<article><h1>JavaScript turns 30</h1><p>JavaScript turns 30 this year. ${words(8)}</p></article>`).text);
   // The page of a scanned book: only the names and sizes of its files.
   const files = Array.from({ length: 80 }, (_, i) => `<p>19033-h/images/i${i}.jpg</p><p>${i}.3K</p>`).join('');
   refuses(`<title>Old book</title><main><h1>Old book</h1><p>by Nora Vale</p>${files}<p>80 files</p></main>`, 'no_text');

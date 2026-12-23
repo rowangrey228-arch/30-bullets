@@ -41,6 +41,15 @@ test('an article is never cut short when one of its pages is missing', async () 
   await assert.rejects(reading, { code: 'broken_link' });
 });
 
+test('an article that never ends is given up', async () => {
+  const pages = Object.fromEntries(Array.from({ length: 99 }, (_, index) => [
+    `https://example.com/bees${index ? `/${index + 1}` : ''}`, part(index + 1, `/bees/${index + 2}`),
+  ]));
+  const { web, reading } = read(pages);
+  await assert.rejects(reading, { code: 'too_big' });
+  assert.equal(web.opened.length, 60);
+});
+
 test('an article that gets too long stops the reading', async () => {
   const count = Math.ceil(settings.summarizer.longestText / 50 / 3);
   const pages = Object.fromEntries(Array.from({ length: 9 }, (_, index) => [

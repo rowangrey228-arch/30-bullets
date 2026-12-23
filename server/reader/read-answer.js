@@ -1,13 +1,14 @@
 import settings from '../../settings.js';
 import { SiteError } from '../errors.js';
 import { checkText } from './clean-text.js';
-import { decodeText } from './decode.js';
+import { decodeText, isUtf16 } from './decode.js';
 import { firstLine } from '../../shared/pdf-lines.js';
 import { inWorker } from './in-worker.js';
 import { problemWith } from './walls.js';
 
 const LARGEST_PAGE = 10_000_000;
 const LARGEST_PDF = 40_000_000;
+const MOST_PARTS = 60; // Far more than real articles have. A page made to waste time can always name a next one.
 
 const HTML = /^(?:text\/html|application\/xhtml\+xml)$/;
 const PLAIN_TEXT = /^text\/(?:plain|markdown|x-markdown)$/;
@@ -23,7 +24,8 @@ const isHtml = (bytes) => /<(?:!doctype html|html|head|body)[\s>]/i.test(startOf
  * when a page only points to another address.
  */
 export async function readAnswer(response, { askedUrl, seen, visit, signal }) {
-  const type = (response.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase();
+  const contentType = response.headers.get('content-type') ?? '';
+  const type = contentType.split(';')[0].trim().toLowerCase();
   const readHtml = (bytes) => readPages(bytes, response, { askedUrl, seen, visit, signal });
 
   if (HTML.test(type)) {
@@ -35,7 +37,7 @@ export async function readAnswer(response, { askedUrl, seen, visit, signal }) {
     throw problemWith(response.status, '', '');
   }
   if (PLAIN_TEXT.test(type)) {
-    const bytes = await response.read(LARGEST_PAGE, (start) => isPdf(start) || !start.includes(0));
+    const bytes = await response.read(LARGEST_PAGE, (start) => isPdf(start) || !start.includes(0) || isUtf16(start, contentType));
     return isPdf(bytes) ? readPdf(bytes, signal) : readPlainText(bytes, response);
   }
   if (MAYBE_PDF.test(type)) {
@@ -76,6 +78,7 @@ async function readPages(bytes, response, { askedUrl, seen, visit, signal }) {
   if (page.goTo) return page;
   let { text, nextPage } = page;
   for (let number = 2; nextPage; number += 1) {
+    if (number > MOST_PARTS) throw new SiteError('too_big');
     const answer = await visit.follow(nextPage);
     if (answer.url.href === first) break;
     const part = await readOne(await answer.read(LARGEST_PAGE), answer, number);

@@ -139,3 +139,12 @@ test('a link to a PDF is read as one, whatever the site calls it', async () => {
     assert.deepEqual([kind, title, url, skippedPages], ['pdf', 'How bees find home', 'https://example.com/report', 0], type);
   }
 });
+
+test('a PDF that fills the memory is stopped before the server runs out of it', async (t) => {
+  const web = fakeWeb({ 'https://example.com/bees.pdf': { type: 'application/pdf', body: makePdf(report) } });
+  const ask = () => readSource('https://example.com/bees.pdf', { dispatcher: web.dispatcher });
+  const rss = t.mock.method(process.memoryUsage, 'rss', () => 1.5 * 2 ** 30);
+  await assert.rejects(ask(), { code: 'too_big' });
+  rss.mock.restore();
+  assert.match((await ask()).text, /How bees find home/);
+});

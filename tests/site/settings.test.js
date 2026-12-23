@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { findMistakes } from '../../scripts/check-settings.js';
 import settings from '../../settings.js';
 
@@ -22,6 +26,28 @@ test('typical mistakes are explained', () => {
   assert.match(changed((s) => { s.siteName = ' '; }), /siteName needs some words/);
   assert.match(changed((s) => { s.words.errors.too_long = 'Max {max}'; }), /can't fill in/);
   assert.match(changed((s) => { s.summarizer.effort = 'extreme'; }), /low, medium, high/);
+});
+
+test('a typo stops the build and names its line', (t) => {
+  const folder = mkdtempSync(join(tmpdir(), 'settings-'));
+  t.after(() => rmSync(folder, { recursive: true }));
+  mkdirSync(join(folder, 'scripts'));
+  writeFileSync(join(folder, 'package.json'), '{"type":"module"}');
+  cpSync(fileURLToPath(new URL('../../scripts/check-settings.js', import.meta.url)), join(folder, 'scripts/check-settings.js'));
+
+  const good = readFileSync(new URL('../../settings.js', import.meta.url), 'utf8');
+  const build = (text) => {
+    writeFileSync(join(folder, 'settings.js'), text);
+    return spawnSync(process.execPath, ['scripts/check-settings.js'], { cwd: folder, encoding: 'utf8' });
+  };
+  assert.equal(build(good).status, 0);
+
+  const line = good.split('\n').findIndex((each) => each.includes('scrollHint:')) + 1;
+  for (const typo of ['scrollHint: Scroll,', "scrollHint: 'Scroll,", "scrollHint: Scroll down',", "scrollHint 'Scroll',"]) {
+    const { status, stderr } = build(good.replace(/scrollHint: .*/, typo));
+    assert.equal(status, 1);
+    assert.match(stderr, new RegExp(`on or just above line ${line}\\.`), typo);
+  }
 });
 
 test('every message the code can show exists in settings.js, and none is left over', () => {

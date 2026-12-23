@@ -36,6 +36,8 @@ test('search results are refused, and so is the front page of Google News', () =
     'https://scholar.google.com/scholar?q=bees', 'https://news.google.com/home?hl=en', 'https://news.google.com/search?q=bees',
   ]) assert.throws(() => unwrap(link), { code: 'google_search' }, link);
   assert.throws(() => unwrap('https://www.google.com/sorry/index?continue=x'), { code: 'blocked' });
+  // A text typed into Google Translate isn't a page to read.
+  assert.throws(() => unwrap('https://translate.google.com/?sl=de&tl=en&text=Bienen'), { code: 'no_text' });
 });
 
 test('other pages stay as they are, also when they only look like Google', () => {
