@@ -1,11 +1,12 @@
 // Where there is cloud: one flat, closed deck of rounded heads side by side.
-// The light in clouds.glsl only asks these two questions:
+// The light in clouds.glsl only asks these three questions:
 //   cloudAt      how much cloud is at a point, from 0 (clear air) to 1 (the thickest part)
 //   clearAround  how far one can go from a point without meeting a cloud
+//   mistAt       how thick the mist is there that takes the place of the deck around the camera
 uniform sampler2D map;      // the deck seen from above, see map.glsl
 uniform sampler3D shapes;   // the billows on it
 uniform sampler3D fine;     // and the finest detail
-uniform vec2 goneFrom;      // the deck dissolves while the camera sinks from the first height to the second
+uniform vec2 goneFrom;      // the mist dissolves while the camera sinks from the first height to the second
 
 const float TOP = 1.1;        // so high are the tops of the deck
 const float UNDERSIDE = -0.2; // and so low is its underside
@@ -15,8 +16,8 @@ const float SEA = 24.0;     // the deck repeats after this distance
 const float TILE = 2.9;     // the billows repeat after this distance
 const float FINE = 0.46;    // and the finest detail after this one
 const float ROUGH = 0.22;   // the billows change the deck by at most this much
-const float CLOSE = 1.4;    // this close around the camera the deck turns into mist
-const float MIST = 0.075;   // and this is how thick the mist is
+const float CLOSE = 1.4;    // nothing firm is nearer to the camera than half of this, and from here on everything is
+const float MIST = 0.14;    // instead there is mist, at most this thick
 // Every pattern lies turned in space. Otherwise its repetitions would stand in rows that all lead to the horizon.
 const mat3 TURNED = mat3(0.36, 0.48, -0.80, -0.80, 0.60, 0.00, 0.48, 0.64, 0.60);
 
@@ -28,30 +29,52 @@ vec4 deckAt(vec3 p, float blur) {
   return textureLod(map, vec2(0.8 * at.x + 0.6 * at.y, 0.8 * at.y - 0.6 * at.x) / SEA, blur);
 }
 
+// While the camera is high above the deck, all of it is firm. On the way down to the tops
+// it turns into mist around the camera, so that nobody ever sees a cut through a cloud.
+float arriving() {
+  return 1.0 - smoothstep(TOP + 0.1, TOP + 0.6, eye.y);
+}
+
+// There is no pattern in the mist, so nothing in it can flicker. While the camera is above the tops,
+// the mist lies between them. Under the tops it is the same in every direction and nobody sees through it,
+// until it dissolves and the view into space opens. So the deck is never seen from below.
+float mistAt(vec3 p) {
+  float between = arriving() * (1.0 - smoothstep(TOP - 0.15, TOP + 0.15, p.y));
+  float inside = 1.0 - smoothstep(TOP - 0.25, TOP + 0.1, eye.y);
+  float left = smoothstep(goneFrom.y, goneFrom.x, eye.y);
+  return MIST * mix(between, 1.0, inside) * left * left * left;
+}
+
 float clearAround(vec3 p) {
   vec4 deck = deckAt(p, 0.0);
-  return max(max(p.y - deck.r, deck.g - p.y) - ROUGH, 0.0) * 0.7;
+  float away = max(max(p.y - deck.r, deck.g - p.y) - ROUGH, 0.0) * 0.7;
+  // The light is the same wherever the camera is, because cloud-light.glsl only asks for more than 0.6.
+  return max(away, min(0.5 * CLOSE * arriving() - distance(p, eye), 0.6));
 }
 
 float cloudAt(vec3 p, float blur, int detail) {
   standsOut = 0.5;
+  float firm = 1.0;
+  if (detail > 1) {
+    float close = CLOSE * arriving();
+    firm = smoothstep(0.5 * close, close + 0.001, distance(p, eye));
+    if (firm == 0.0) {
+      within = -0.5 * CLOSE;
+      return 0.0;
+    }
+  }
   vec4 deck = deckAt(p, max(blur - 1.0, 0.0));
-  float inside = min((deck.r - p.y) * deck.b, p.y - deck.g);   // how deep in the deck, negative outside
-  within = inside;
-  bool misty = detail > 1 && p.y < TOP + 0.15 && p.y > deck.g - 0.15 && distance(p, eye) < CLOSE;
-  if (inside < -ROUGH && !misty) return 0.0;
-  // Before the camera leaves the last clouds, they dissolve.
-  float gone = detail > 1 ? 1.0 - smoothstep(goneFrom.y, goneFrom.x, eye.y) : 0.0;
-  float depth = inside - gone;
+  float depth = min((deck.r - p.y) * deck.b, p.y - deck.g);   // how deep in the deck, negative outside
+  within = depth;
+  if (depth < -ROUGH) return 0.0;
   float rises = clamp((p.y - deck.g) / (deck.r - deck.g), 0.0, 1.0);   // 0 at the underside, 1 at the top
   float soft = 0.15;
-  vec4 n = vec4(0.5);
   if (detail > 0) {
     // Firm billows on the top, softer ones below. Outside of the deck there are none,
     // because no lump of cloud ever hangs in the air on its own.
     float high = mix(0.25, 0.42, rises) * smoothstep(-ROUGH, 0.0, depth);
     vec3 q = vec3(p.x + drift.x, p.y * 1.25, p.z + drift.y);
-    n = textureLod(shapes, TURNED * q / TILE, blur);
+    vec4 n = textureLod(shapes, TURNED * q / TILE, blur);
     float big = smoothstep(0.15, 0.80, n.r);
     depth += (big - 0.5) * high;
     standsOut = big;
@@ -70,11 +93,5 @@ float cloudAt(vec3 p, float blur, int detail) {
     }
   }
   within = depth;
-  float dense = smoothstep(0.0, soft, depth);
-  if (detail > 1) {
-    // Around the camera the deck is soft mist up to its tops, a little thicker here and thinner there.
-    float mist = MIST * mix(0.7, 1.3, n.a) * smoothstep(-0.15, 0.15, min(TOP - p.y, p.y - deck.g) - gone);
-    dense = mix(mist, dense, smoothstep(CLOSE * 0.5, CLOSE, distance(p, eye)));
-  }
-  return dense;
+  return smoothstep(0.0, soft, depth) * firm * firm * firm;
 }
