@@ -25,7 +25,8 @@ const isHtml = (bytes) => /<(?:!doctype html|html|head|body)[\s>]/i.test(startOf
  */
 export async function readAnswer(response, { askedUrl, seen, visit, signal }) {
   const contentType = response.headers.get('content-type') ?? '';
-  const type = contentType.split(';')[0].trim().toLowerCase();
+  // Some servers write a comma where a semicolon belongs, or send the type twice.
+  const type = contentType.split(/[;,]/)[0].trim().toLowerCase();
   const readHtml = (bytes) => readPages(bytes, response, { askedUrl, seen, visit, signal });
 
   if (HTML.test(type)) {

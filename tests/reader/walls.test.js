@@ -108,6 +108,13 @@ test('files that are not text are the wrong type, whatever they claim to be', as
   }
 });
 
+test('a page with a slip in its type is read all the same', async () => {
+  for (const type of ['text/html, charset=iso-8859-1', 'text/html, text/html; charset=iso-8859-1', 'TEXT/HTML;charset=iso-8859-1']) {
+    const web = fakeWeb({ 'https://example.com/': { type, body: Buffer.from(story().replaceAll('Bees', 'Bienenstöcke'), 'latin1') } });
+    assert.equal((await readSource('https://example.com/', { dispatcher: web.dispatcher })).title, 'Bienenstöcke', type);
+  }
+});
+
 test('plain text files are read as they are', async () => {
   const web = fakeWeb({
     'https://example.com/bees.txt': { type: 'text/plain', body: `ALL ABOUT BEES\r\n=====\r\n\r\n${words(3)}\r\n\r\n* They fly.\r\n* They dance.` },
