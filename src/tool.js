@@ -23,7 +23,7 @@ export function startTool() {
 
   // A double tap counts once. Its second half would hit what the first has just put there:
   // "Stop", "Get 30 bullets" or, on a narrow phone, "Choose a PDF".
-  form.addEventListener('click', (event) => {
+  form.querySelector('.actions').addEventListener('click', (event) => {
     if (performance.now() - pressed > DOUBLE_TAP) return;
     event.preventDefault();
     event.stopPropagation();

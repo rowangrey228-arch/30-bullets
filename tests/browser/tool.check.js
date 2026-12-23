@@ -187,6 +187,16 @@ await check('Stop works at once while a PDF is read, and the next try works', as
   assert.equal(await page.locator('#source').textContent(), PDF.name);
 });
 
+await check('right after "Stop", the PDF can be removed', async (page) => {
+  await page.route(/pdf\.worker/, () => {}); // Its reader never arrives.
+  await page.locator('#pdf').setInputFiles(PDF);
+  await go(page);
+  await pause(page);
+  await page.getByRole('button', { name: words.stop }).click();
+  await page.getByRole('button', { name: words.pdfRemove }).click();
+  assert.ok(await page.getByLabel(words.boxLabel).isVisible());
+});
+
 await check('an empty box and a text that is too long are explained at once', async (page) => {
   const asked = claude.requests.length;
   await go(page);
