@@ -2,6 +2,7 @@
 // shapes, so for every frame what is behind the panel is drawn very small and blurred, once a little and once a lot.
 import { HalfFloatType, LinearFilter, Matrix3, Vector2, WebGLRenderTarget } from 'three';
 import settings from '../../settings.js';
+import { cameraAt } from './camera.js';
 import { ScreenPass } from './screen-pass.js';
 import behindShader from './shaders/glass-behind.glsl?raw';
 import blurShader from './shaders/glass-blur.glsl?raw';
@@ -43,11 +44,11 @@ export class Glass {
 
   /** After the title has found its size. Width and height of the page in pixels. */
   setSize(width, height) {
-    const { lens, eye, letters, titleAt, titleSize, titleLetter } = this.shared;
+    const { lens, letters, titleAt, titleSize, titleLetter } = this.shared;
     const box = boxAround(letters.value, titleSize.value);
 
     // On a narrow screen the panel would reach past the sides, so it gets less room there.
-    const away = (eye.value.z - titleAt.value.z) / titleLetter.value;
+    const away = (cameraAt(0).eye.z - titleAt.value.z) / titleLetter.value;   // from the camera on the first screen
     const widest = lens.value.x * away * (1 - AIR * 2) - Math.abs(box.x);
     const room = Math.min(ROOM, Math.max(widest - box.width / 2, 0.1));
     this.uniforms.glassAt.value.set(box.x, box.y);
