@@ -88,7 +88,7 @@ const stages = [
   {
     // Under the clouds, with the moon behind their edge.
     at: 0.50,
-    sunlight: lamp('#D8E4F8', 0.30),
+    sunlight: lamp('#D8E4F8', 0.23),
     shadeHigh: lamp('#86A8E0', 0.26),
     shadeLow: lamp('#7693C4', 0.08),
     haze: lightFor('#0E1622'),
@@ -103,7 +103,7 @@ const stages = [
   {
     // The moon is gone, and the last clouds dissolve.
     at: 0.60,
-    sunlight: lamp('#BCCDEE', 0.03),
+    sunlight: lamp('#BCCDEE', 0.06),
     shadeHigh: lamp('#6E8DC6', 0.18),
     shadeLow: lamp('#5E7AAC', 0.06),
     haze: lightFor('#0A101A'),
