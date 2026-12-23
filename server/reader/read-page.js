@@ -48,7 +48,7 @@ export function readPage({ html, status, url: address, askedUrl, seen = [], firs
   const copy = /<\w+[^>]*>/.test(notes.body) ? toText(openPage(notes.body).body) : notes.body;
   const text = copy.length > picked.length * 1.3 ? copy : picked;
   const wall = findWall({
-    text, wholePage, html, title: `${title}\n${heading}`, asksPassword, asksEmail, url, askedUrl: new URL(askedUrl), number,
+    text, wholePage, html, title: `${title}\n${heading}`, isOneArticle, asksPassword, asksEmail, url, askedUrl: new URL(askedUrl), number,
   });
   if (wall) throw new SiteError(wall);
   return { title, ...byline, text, nextPage };

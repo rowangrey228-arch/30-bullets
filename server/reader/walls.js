@@ -2,8 +2,8 @@ import { SiteError } from '../errors.js';
 import { amountOf, proseIn } from './amounts.js';
 
 // Traces of a check that only lets browsers through, in a page's code and in its words.
-const CHECK_CODE = /_cf_chl_opt|cf-error-details|captcha-delivery\.com|px-captcha|_Incapsula_Resource|awsWafCookieDomainList|gokuProps|anubis_challenge|sec-if-cpt-container|KPSDK|js_challenge|hcaptcha\.com|g-recaptcha|cf-turnstile|name="solution"/i;
-const CHECK_WORDS = /just a moment\.\.\.|verify(?:ing)? (?:that )?you(?:'re| are) (?:a )?human|are you a robot|not a (?:ro)?bot\b|unusual traffic|checking your browser|security (?:check|verification)|enable (?:js|javascript) and|access (?:is |has been )?(?:denied|blocked)|you have been blocked|identified as automated|automated (?:access|requests|queries)|request (?:was |has been )?(?:blocked|rejected|unsuccessful)|url was rejected|pardon our interruption|captcha|content ?licensing/i;
+const CHECK_CODE = /_cf_chl_opt|cf-error-details|captcha-delivery\.com|px-captcha|_Incapsula_Resource|awsWafCookieDomainList|gokuProps|anubis_challenge|sec-if-cpt-container|KPSDK|js_challenge|hcaptcha\.com|g-recaptcha|cf-turnstile|name="solution"|\/_fs-ch-|rbzns/i;
+const CHECK_WORDS = /just a moment\.\.\.|verify(?:ing)? (?:that )?you(?:'re| are) (?:a )?human|are you a robot|not a (?:ro)?bot\b|unusual traffic|(?:checking|verifying) your (?:browser|device)|bot check|security (?:check|verification)|security of your connection|enable (?:js|javascript) and|access (?:is |has been )?(?:denied|blocked)|you have been blocked|identified as automated|automated (?:access|requests|queries)|request (?:was |has been )?(?:blocked|rejected|unsuccessful)|url was rejected|pardon our interruption|captcha|content ?licensing/i;
 
 const LOGIN_ADDRESS = /(?:^|[/._-])(?:log-?in|sign-?in|sso|authwall|oauth2?|accounts\.google)(?:$|[/._-])/i;
 const CONSENT_ADDRESS = /consent|cookie-?wall|privacy-?(?:gate|wall)/i;
@@ -12,6 +12,9 @@ const CONSENT_WORDS = /consent|privacy|partner|purpose|preferences|advertis|einw
 const LOGIN_TITLE = /^(?:(?:sign|log)[ -]?in(?:to)?\b|anmelden\b|connexion\b|iniciar sesión|accedi\b|ログイン|登录|登入|로그인|вход)/im;
 const SWITCH_WORDS = 'enabl|(?:turn|switch)(?:ed)? o(?:n|ff)|requir|need|without|disabl|aktivier|\\bactiv|habilit|abilit|включ|有効|启用|啟用';
 const SCRIPT_NOTICE = new RegExp(`(?:${SWITCH_WORDS})[^.\\n]{0,40}javascript|javascript[^.\\n]{0,40}(?:${SWITCH_WORDS})`, 'i');
+// What web programs say to a browser they don't know, such as "This browser is no longer supported".
+const BROWSER_WORDS = /\b(?:your|this|supported|unsupported|different|modern|newer) browsers?\b/i;
+const TROUBLE_WORDS = /support|unable|updat|upgrad|out of date|outdated|switch|try again/i;
 const GONE_WORDS = /\b404\b|not found|no longer (?:available|exists)|doesn't exist|nicht gefunden|introuvable|no encontrada|não encontrada|non trovata|niet gevonden|見つかりません|找不到|не найдена/i;
 
 // Lines such as "scan_012.jpg" and "35.3K" fill a page about a download, but say nothing.
@@ -32,7 +35,7 @@ export function problemWith(status, html, wholePage) {
  * Finds out whether the page only stands in front of the real one. These signs
  * appear on normal pages too, so they only count when there is little to read.
  */
-export function findWall({ text, wholePage, html, title, asksPassword, asksEmail, url, askedUrl, number }) {
+export function findWall({ text, wholePage, html, title, isOneArticle, asksPassword, asksEmail, url, askedUrl, number }) {
   const prose = proseIn(text);
   const place = `${url.hostname}${url.pathname}`;
   const movedTo = (pattern) => pattern.test(place) && !pattern.test(`${askedUrl.hostname}${askedUrl.pathname}`);
@@ -40,8 +43,10 @@ export function findWall({ text, wholePage, html, title, asksPassword, asksEmail
   if (prose < 3000 && movedTo(LOGIN_ADDRESS)) return 'needs_login';
   if (prose < 3000 && movedTo(CONSENT_ADDRESS)) return 'blocked';
   if (isNotice(text, COOKIE_WORDS, CONSENT_WORDS)) return 'blocked';
-  if (prose < 600 && isNotice(text, SCRIPT_NOTICE)) return 'no_text';
+  // Checks for robots ask for JavaScript too, so they come first.
   if (prose < 600 && isBotCheck(html, `${title}\n${wholePage}`)) return 'blocked';
+  if (prose < 600 && isNotice(text, SCRIPT_NOTICE)) return 'no_text';
+  if (prose < 600 && !isOneArticle && isNotice(text, BROWSER_WORDS, TROUBLE_WORDS)) return 'no_text';
   if (prose < 600 && GONE_WORDS.test(title)) return 'broken_link';
   if (prose < 300 && asksPassword) return 'needs_login';
   if (prose < 600 && asksEmail && LOGIN_TITLE.test(title)) return 'needs_login';

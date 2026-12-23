@@ -28,6 +28,13 @@ test('a check for robots is recognized, whatever its number', () => {
     '<title>Access denied</title><p>You don\'t have permission to access this page on this server.</p>',
     '<title>example.com</title><script src="https://geo.captcha-delivery.com/captcha/"></script><p>Please enable JS and disable any ad blocker</p>',
     '<title></title><p>Our systems have detected unusual traffic from your computer network.</p>',
+    `<title>Browser verification</title><h1>Checking your browser</h1><p>Please wait a few seconds. We are performing an automatic check. JavaScript and cookies must be enabled in your browser to complete the verification.</p>
+      <p>The verification could not be completed. Make sure JavaScript and cookies are enabled, then refresh the page.</p>`,
+    `<title>Client Challenge</title><link href="/_fs-ch-1T1wmsGaOgGaSxcX/assets/styles.css" rel="stylesheet"><noscript><p>Please enable JavaScript to proceed.</p></noscript>
+      <div role="alert">A required part of this site couldn’t load. This may be due to a browser extension, network issues, or browser settings. Please check your connection, disable any ad blockers, or try using a different browser.</div>`,
+    '<title>Bees</title><h1>Automated bot check in progress</h1><p>This should only take a few seconds. If you have issues, please do contact us, we want to learn about any problems.</p>',
+    '<title>Bees</title><p>example.com needs to review the security of your connection before proceeding.</p>',
+    '<title>Verifying Device</title><p>Verifying your device, please wait</p>',
   ];
   for (const html of checks) for (const status of [200, 403, 503]) refuses(html, 'blocked', { status });
   // Some sites answer 402 to programs that didn't buy a license, even for free articles.
@@ -69,6 +76,12 @@ test('pages with nothing to read say so', () => {
   const notice = 'This website requires JavaScript to show its content. Please enable JavaScript in your browser and load the page again. ';
   refuses(`<title>Bees</title><p>${notice.repeat(3)}</p>`, 'no_text');
   assert.ok(read(`<article><h1>JavaScript turns 30</h1><p>JavaScript turns 30 this year. ${words(8)}</p></article>`).text);
+  // Web programs such as online notice boards don't know this reader, and say so in whole sentences.
+  refuses(`<title>Example</title><main><p>We are no longer supporting this browser, so you'll need to switch to one of our supported browsers to keep using Example.
+    We know this can be a pain, and we're sorry for asking you to do it. You can read more about why we no longer support some browsers in our FAQ.</p><p>Learn more</p></main>`, 'no_text');
+  refuses(`<title>Example</title><main><p>Your browser was unable to load all of Example's resources. They may have been blocked by your firewall, proxy or browser configuration.</p>
+    <p>Press Ctrl+F5 or Ctrl+Shift+R to have your browser try again and if that doesn't work, check out our troubleshooting guide.</p></main>`, 'no_text');
+  assert.ok(read(`<article><h1>A browser turns 30</h1><p>The makers of this browser stopped their updates for old computers on Friday. ${words(5)}</p></article>`).text);
   // The page of a scanned book: only the names and sizes of its files.
   const files = Array.from({ length: 80 }, (_, i) => `<p>19033-h/images/i${i}.jpg</p><p>${i}.3K</p>`).join('');
   refuses(`<title>Old book</title><main><h1>Old book</h1><p>by Nora Vale</p>${files}<p>80 files</p></main>`, 'no_text');
