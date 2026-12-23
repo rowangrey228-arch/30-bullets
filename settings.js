@@ -133,10 +133,10 @@ export default {
 
   // ── FONTS ──────────────────────────────────────────────────────────────────
 
-  // These two fonts come with the site. To use others, pick them at
+  // These three fonts come with the site. To use others, pick them at
   // fonts.google.com and write their names here exactly as Google does.
   fonts: {
-    title: 'Chakra Petch',         // The big name in the sky.
+    title: 'Red Hat Display',      // The big name in the sky.
     headline: 'Noto Serif Display',   // The headlines in the tool.
     body: 'Hanken Grotesk',           // Everything else.
   },
@@ -148,7 +148,7 @@ export default {
   night: {
     moonSize: 1,              // How large the moon is.
     letterGlow: 1,            // How brightly the name in the sky glows.
-    frost: 1,                 // How much of the glass behind it is frozen.
+    frost: 1,                 // How milky the frosted glass behind it is.
   },
 
 

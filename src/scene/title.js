@@ -11,7 +11,7 @@ const AWAY = 9;               // how far in front of the camera it hangs
 // The room for the name, as a share of the screen, and where its feet are, from the top.
 const WIDE = { width: 0.56, height: 0.145, foot: 0.405 };
 const TALL = { width: 0.72, height: 0.22, foot: 0.335 };
-const GLOW = lamp('#F2F9FF', 1.12 * settings.night.letterGlow);   // a cold white, dim enough to keep its tones on the screen
+const GLOW = lamp('#F0F8FF', 1.45 * settings.night.letterGlow);   // a cold white, dim enough to keep some tone on the screen
 
 export class Title {
   constructor({ text, font }) {
@@ -60,6 +60,7 @@ export class Title {
     const foot = eye.y + ((1 - room.foot * 2) * LENS + raised) * AWAY;
     titleLetter.value = letter;
     titleSize.value.set(letters.width, letters.height);
-    titleAt.value.set(eye.x, foot + letters.foot * letter, eye.z - AWAY);
+    this.height = foot + letters.foot * letter;   // where it hangs on the first screen. From there it can glide up
+    titleAt.value.set(eye.x, this.height, eye.z - AWAY);
   }
 }

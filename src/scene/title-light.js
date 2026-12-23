@@ -1,22 +1,23 @@
-// The light of the glowing letters, worked out once for their exact shape: how much of it hangs in
-// the cold air around them (red), and how brightly each part of them glows (green). As in a real
-// sign, the light is strongest where strokes meet, weaker towards their ends, and nowhere quite even.
+// The light of the glowing letters, worked out once for their exact shape: how much
+// of it hangs in the cold air around them (red), and how much falls on the glass
+// behind them (green). Both spread in soft circles, from tight and strong to wide and faint.
 import { DataTexture, DataUtils, HalfFloatType, LinearFilter, RGFormat } from 'three';
-import { repeatable } from './placing.js';
 
-const FAR = 3.2;          // how far the light is followed, in letter heights
-const FINE = 28;          // pixels in a letter height
+const FAR = 3.4;          // how far the light is followed, in letter heights
+const FINE = 25;          // pixels in a letter height
 const PIXELS = 1.2e5;     // not more than this in the whole picture
-const SOFT = 1.7;         // how wide the smallest circle of light is, in pixels. Every next one is twice as wide
-const CIRCLES = [0.30, 0.24, 0.18, 0.13, 0.09, 0.06];     // how the light in the air divides among them
-const UNEVEN = 0.16;      // how uneven the lamps in the letters are
+const SOFT = 1.7;         // how wide the smallest circle is, in pixels. Every next one is twice as wide
+
+// How the light divides among the circles, from the smallest to the widest.
+const AIR = [0.32, 0.24, 0.17, 0.12, 0.09, 0.06];
+const GLASS = [0.44, 0.27, 0.16, 0.08, 0.035, 0.015];
 
 /** `ink` is a picture of what shines, from 0 to 1, with `unit` pixels in a letter height. */
 export function lightAround({ ink, width, height, unit }) {
   const wide = width / unit + FAR * 2;
   const high = height / unit + FAR * 2;
   const fine = Math.min(FINE, Math.sqrt(PIXELS / (wide * high)));
-  const whole = 2 ** (CIRCLES.length - 1);     // so that it can be halved again and again
+  const whole = 2 ** (AIR.length - 1);     // so that it can be halved again and again
   const lamp = picture(...[wide, high].map((side) => Math.ceil((side * fine) / whole) * whole));
 
   // The letters themselves, small.
@@ -31,21 +32,12 @@ export function lightAround({ ink, width, height, unit }) {
   }
 
   const circles = [];
-  for (let last = lamp; circles.length < CIRCLES.length; last = half(circles.at(-1))) circles.push(blur(last));
-  const air = circles.reduceRight((wider, circle, i) => {
+  for (let last = lamp; circles.length < AIR.length; last = half(circles.at(-1))) circles.push(blur(last));
+  const [air, glass] = [AIR, GLASS].map((shares) => circles.reduceRight((wider, circle, i) => {
     const sum = wider ? twice(wider) : picture(circle.width, circle.height);
-    for (let k = 0; k < sum.data.length; k += 1) sum.data[k] += circle.data[k] * CIRCLES[i];
+    for (let k = 0; k < sum.data.length; k += 1) sum.data[k] += circle.data[k] * shares[i];
     return sum;
-  }, null);
-
-  const random = repeatable(30);
-  const spots = picture(lamp.width / 4, lamp.height / 4);
-  for (let i = 0; i < spots.data.length; i += 1) spots.data[i] = random();
-  const uneven = twice(twice(blur(spots)));
-  const inner = blur({ ...lamp, data: lamp.data.map((each, i) => each * (1 + ((uneven.data[i] - 0.5) / 0.048) * UNEVEN)) });
-  // The middle of a normal stroke counts as 1, in thin and in thick letters.
-  const strokes = inner.data.filter((_, i) => lamp.data[i] > 0.6).sort();
-  const usual = strokes[Math.floor(strokes.length * 0.7)] ?? 0.5;
+  }, null));
 
   const light = new Uint16Array(lamp.data.length * 2);
   for (let i = 0; i < lamp.data.length; i += 1) {
@@ -56,7 +48,7 @@ export function lightAround({ ink, width, height, unit }) {
     const fade = edge < 1 ? edge * edge * (3 - 2 * edge) : 1;
     const at = ((lamp.height - 1 - y) * lamp.width + x) * 2;
     light[at] = DataUtils.toHalfFloat(air.data[i] * fade);
-    light[at + 1] = DataUtils.toHalfFloat(inner.data[i] / usual);
+    light[at + 1] = DataUtils.toHalfFloat(glass.data[i] * fade);
   }
   const texture = new DataTexture(light, lamp.width, lamp.height, RGFormat, HalfFloatType);
   texture.magFilter = LinearFilter;
