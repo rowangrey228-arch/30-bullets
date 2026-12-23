@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { Worker } from 'node:worker_threads';
 import { readPdf } from '../../shared/pdf-lines.js';
 import { readSource } from '../../server/reader/index.js';
 import { readPdfFile } from '../../server/reader/read-pdf.js';
@@ -140,11 +141,33 @@ test('a link to a PDF is read as one, whatever the site calls it', async () => {
   }
 });
 
-test('a PDF that fills the memory is stopped before the server runs out of it', async (t) => {
+test('a PDF that fills the memory is stopped, and the other visitors do not notice', async (t) => {
+  let huge;
+  t.mock.method(Worker.prototype, 'getHeapStatistics', async function used() {
+    huge ??= this;
+    return { total_heap_size: 0, external_memory: this === huge ? 2 ** 30 : 0 };
+  });
+  // Long enough that every thread is still busy when the server first looks at its memory.
+  const web = fakeWeb({ 'https://example.com/bees.pdf': { type: 'application/pdf', body: makePdf(Array(100).fill(report).flat()) } });
+  const ask = () => readSource('https://example.com/bees.pdf', { dispatcher: web.dispatcher }).then(({ title }) => title, ({ code }) => code);
+  assert.deepEqual((await Promise.all([ask(), ask(), ask()])).sort(), ['How bees find home', 'How bees find home', 'too_big']);
+});
+
+test('many visitors at once take turns', async (t) => {
+  let running = 0;
+  let most = 0;
+  const count = (worker) => {
+    running += 1;
+    most = Math.max(most, running);
+    worker.once('exit', () => { running -= 1; });
+  };
+  process.on('worker', count);
+  t.after(() => process.off('worker', count));
   const web = fakeWeb({ 'https://example.com/bees.pdf': { type: 'application/pdf', body: makePdf(report) } });
-  const ask = () => readSource('https://example.com/bees.pdf', { dispatcher: web.dispatcher });
-  const rss = t.mock.method(process.memoryUsage, 'rss', () => 1.5 * 2 ** 30);
-  await assert.rejects(ask(), { code: 'too_big' });
-  rss.mock.restore();
-  assert.match((await ask()).text, /How bees find home/);
+  const ask = (signal) => readSource('https://example.com/bees.pdf', { dispatcher: web.dispatcher, signal });
+  const reading = Array.from({ length: 7 }, () => ask());
+  // Someone who leaves while waiting doesn't stand in the way.
+  await assert.rejects(ask(AbortSignal.timeout(50)), { name: 'TimeoutError' });
+  for (const { title } of await Promise.all(reading)) assert.equal(title, 'How bees find home');
+  assert.equal(most, 2);
 });
