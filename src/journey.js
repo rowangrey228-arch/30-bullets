@@ -17,51 +17,56 @@ export async function startJourney({ onFail }) {
   const canvas = find('scene');
   const title = find('title-card');
   const tool = find('tool');
-  let scene = null;
-  let failed = false;
-  showPage(0);
-
-  const fail = (error) => {
-    if (failed) return;
-    failed = true;
-    console.warn('The 3D background stopped.', error);
-    zoom.stop();
-    canvas.classList.remove('ready');
-    title.classList.remove('away', 'in-3d');
-    tool.classList.remove('away');
-    onFail();
-  };
-  canvas.addEventListener('webglcontextlost', () => fail('The graphics card was taken away.'));
-
+  const cursor = followCursor();
   const speed = watchSpeed(device.pinned
     ? { start: levels.findIndex(({ name }) => name === device.pinned) }
     : guessLevel(device.card, device.isPhone));
+  let level = speed.level;
+  let scene = null;
+  let flying = false;
+  let failed = false;
+  let resized = false;
+  let before = null;
+  let time = 0;
+  let push = 0;
+  let stream = 0;
+  let travel = 0;
+
+  fitToKeyboard(tool);
+  window.addEventListener('resize', () => { resized = true; });
+  window.addEventListener('pageshow', (event) => { if (event.persisted) zoom.reset(); });
+  canvas.addEventListener('webglcontextlost', () => fail('The graphics card was taken away.'));
+  tool.addEventListener('focusin', comeToTool);
+  // On a slow line, somebody may be typing already in the plain page that comes first.
+  if (tool.contains(document.activeElement)) comeToTool();
+  showPage(0);
+
   try {
     const { startScene } = await inTime(import('./scene/index.js'), PATIENCE);
-    scene = await startScene(canvas, { level: levels[speed.level], titleStyle: styleOf(title.querySelector('h1')) });
+    scene = await startScene(canvas, { level: levels[level], titleStyle: styleOf(title.querySelector('h1')) });
   } catch (error) {
     return fail(error);
   }
   if (failed) return;
   title.style.setProperty('--title-top', scene.titleTop);
   title.classList.add('in-3d');
-  fitToKeyboard(tool);
+  fly();
 
-  const cursor = followCursor();
-  let push = 0;
-  let stream = 0;
-  let travel = 0;
-  let time = 0;
-  let before = performance.now();
-  let resized = false;
-  let level = speed.level;
-  window.addEventListener('resize', () => { resized = true; });
-  tool.addEventListener('focusin', () => { if (zoom.target < 0.95) zoom.goTo(1); });
-  window.addEventListener('pageshow', (event) => { if (event.persisted) zoom.reset(); });
+  /** The Tab key leads into the tool. If the sky isn't ready yet, the tool comes without it. */
+  function comeToTool() {
+    if (zoom.target < TOOL_READY) zoom.goTo(1);
+    fly();
+  }
+
+  /** Starts the flight. From then on, every frame asks for the next one. */
+  function fly() {
+    if (!flying) requestAnimationFrame(frame);
+    flying = true;
+  }
 
   function frame(now) {
     if (failed) return;
-    const ms = now - before;
+    const ms = now - (before ?? now);
     const seconds = Math.min(ms / 1000, 0.25);
     before = now;
     time += seconds;
@@ -73,24 +78,26 @@ export async function startJourney({ onFail }) {
     showPage(depth);
 
     try {
-      if (resized) {
-        resized = false;
-        scene.resize();
-        title.style.setProperty('--title-top', scene.titleTop);
-      }
-      if (!device.pinned && speed.frame(ms, scene.cloudy) !== level) {
-        level = speed.level;
-        scene.setLevel(levels[level]);
-      }
-      scene.draw({ depth, travel: travel + depth * 5, time, seconds, cursor, push });
+      if (scene) draw({ depth, travel: travel + depth * 5, time, seconds, cursor, push }, ms);
     } catch (error) {
-      fail(error);
-      return;
+      return fail(error);
     }
-    canvas.classList.add('ready');
     requestAnimationFrame(frame);
   }
-  requestAnimationFrame(frame);
+
+  function draw(moment, ms) {
+    if (resized) {
+      resized = false;
+      scene.resize();
+      title.style.setProperty('--title-top', scene.titleTop);
+    }
+    if (!device.pinned && speed.frame(ms, scene.cloudy) !== level) {
+      level = speed.level;
+      scene.setLevel(levels[level]);
+    }
+    scene.draw(moment);
+    canvas.classList.add('ready');
+  }
 
   function showPage(depth) {
     const gone = between(...TITLE_GONE, depth);
@@ -98,13 +105,23 @@ export async function startJourney({ onFail }) {
     title.classList.toggle('away', gone >= 1);
     const here = between(...TOOL_HERE, depth);
     tool.style.setProperty('--here', here);
-    const away = here <= 0;
-    // Nobody should type into something that has just disappeared.
-    if (away && !tool.classList.contains('away') && tool.contains(document.activeElement) && zoom.target < depth) {
-      document.activeElement.blur();
-    }
-    tool.classList.toggle('away', away);
+    tool.classList.toggle('away', here <= 0);
     tool.classList.toggle('ready', zoom.arrived);
+    // Nobody should type into something that can't be seen, unless the camera is on its way there.
+    if (here <= 0 && zoom.target < TOOL_READY && tool.contains(document.activeElement)) document.activeElement.blur();
+  }
+
+  function fail(error) {
+    if (failed) return;
+    failed = true;
+    console.warn('The 3D background stopped.', error);
+    zoom.stop();
+    canvas.classList.remove('ready');
+    title.classList.remove('away', 'in-3d');
+    tool.classList.remove('away');
+    onFail();
+    // The still page has the box in another place. Whoever is typing in it has to go on seeing it.
+    if (tool.contains(document.activeElement)) document.activeElement.scrollIntoView({ block: 'center' });
   }
 }
 
