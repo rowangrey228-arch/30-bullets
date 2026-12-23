@@ -2,7 +2,7 @@
 // the small line that glows in the glass under it. The picture from letters.js says exactly
 // how far every spot is from an edge, so the edges are smooth at every size.
 uniform sampler2D letters;       // red = any ink, green = how far inside a solid letter, in letter heights. Outside is negative
-uniform sampler2D titleLight;    // red = their light in the air around them, green = on the glass behind them
+uniform sampler2D titleLight;    // red = their light in the air around them, green = how brightly each part of them glows
 uniform vec2 titleLightSize;     // of that picture, in letter heights
 uniform vec3 titleAt;            // the middle of their front
 uniform vec2 titleSize;          // of the picture of the letters, in letter heights
@@ -15,15 +15,13 @@ uniform vec3 shadeLow;
 
 const float DEEP = 0.10;            // how thick the letters are, in letter heights
 const float PRINT = DEEP + 0.045;   // how far behind their front the glass is, which carries the small line
-const float MIST = 0.16;            // how much of their light hangs in the air
 
 vec2 letterAt(vec2 p) {
   return textureLod(letters, p / titleSize + 0.5, 0.0).rg;
 }
 
-// The light of the letters on the panel of glass, as a white surface would show it there.
-vec3 signLight(vec2 p) {
-  return titleGlow * 1.3 * textureLod(titleLight, p / titleLightSize + 0.5, 0.0).g;
+vec2 lightAt(vec2 p) {
+  return textureLod(titleLight, p / titleLightSize + 0.5, 0.0).rg;
 }
 
 vec2 outwardAt(vec2 p) {
@@ -54,8 +52,8 @@ vec3 withLetters(vec3 behind, vec2 p, vec2 slope, vec2 stepX, vec2 stepY) {
     return cover(behind, titleGlow * 0.62, ink);
   }
 
-  // The front shines evenly, only a little less towards the edges: the light sits in the middle of the strokes.
-  vec3 front = titleGlow * mix(0.80, 1.04, smoothstep(0.0, 0.075, inside));
+  // The front glows softly from within. A fine rim along its edge is darker, as in every real sign.
+  vec3 front = titleGlow * (0.25 + 0.75 * lightAt(p).g) * (1.0 - 0.70 * exp(-max(inside, 0.0) / 0.009));
   if (inside > pixel) return front;
 
   // The sides: where the ray meets a letter on its way back.
@@ -73,9 +71,8 @@ vec3 withLetters(vec3 behind, vec2 p, vec2 slope, vec2 stepX, vec2 stepY) {
   if (solid > 0.0) {
     vec2 at = p + slope * met;
     vec2 outward = outwardAt(at);
-    float glass = textureLod(titleLight, (at + outward * 0.05) / titleLightSize + 0.5, 0.0).g;
-    // Some light comes through the acrylic, some back from the bright glass. The moon adds very little.
-    vec3 side = titleGlow * (0.13 + 0.10 * exp(-met / 0.02) + 0.28 * glass * met / DEEP);
+    // Some of the light comes out here too, most of it close to the front. The moon adds very little.
+    vec3 side = titleGlow * (0.18 + 0.12 * exp(-met / 0.03)) * (0.4 + 0.9 * lightAt(at - outward * 0.04).g);
     side += 0.8 * (sunlight * max(dot(outward, sun.xy), 0.0) + mix(shadeLow, shadeHigh, outward.y * 0.5 + 0.5));
     behind = cover(behind, side, solid);
   }
@@ -90,8 +87,9 @@ vec3 withTitle(vec3 behind, vec2 spot) {
   vec2 stepX = dFdx(p), stepY = dFdy(p);
   if (away < 0.1 || ray.z > -0.05) return behind;
   vec3 light = mix(behind, withLetters(behind, p, slope, stepX, stepY), titleShown);
-  // Their light hangs in the cold air around them.
-  vec2 at = p / titleLightSize + 0.5;
-  if (any(greaterThan(abs(at - 0.5), vec2(0.5)))) return light;
-  return light + titleGlow * MIST * textureLod(titleLight, at, 0.0).r * titleShown;
+  // Their light in the air: a fine seam right at the edge, and very little further out, because the air is so clear up here.
+  if (any(greaterThan(abs(p) * 2.0, titleLightSize))) return light;
+  float far = any(greaterThan(abs(p) * 2.0, titleSize)) ? 1.0 : max(-letterAt(p).g, 0.0);
+  float air = 0.055 * exp(-far / 0.012) + 0.030 * exp(-far / 0.055) + 0.028 * lightAt(p).r;
+  return light + titleGlow * air * titleShown;
 }

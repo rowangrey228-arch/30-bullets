@@ -11,7 +11,7 @@ const AWAY = 9;               // how far in front of the camera it hangs
 // The room for the name, as a share of the screen, and where its feet are, from the top.
 const WIDE = { width: 0.56, height: 0.145, foot: 0.405 };
 const TALL = { width: 0.72, height: 0.22, foot: 0.335 };
-const GLOW = lamp('#F0F8FF', 1.45 * settings.night.letterGlow);   // a cold white, dim enough to keep some tone on the screen
+const GLOW = lamp('#F2F9FF', 1.12 * settings.night.letterGlow);   // a cold white, dim enough to keep its tones on the screen
 
 export class Title {
   constructor({ text, font }) {
