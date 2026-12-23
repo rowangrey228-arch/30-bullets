@@ -1,6 +1,7 @@
 // Draws the clouds: a few rays in every frame, blended into a fine, calm picture.
 import { MathUtils, Matrix3, Vector2, Vector3 } from 'three';
 import { CalmPicture, target } from './calm.js';
+import { grainPicture } from './grain.js';
 import { ScreenPass } from './screen-pass.js';
 import skyShader from './shaders/sky.glsl?raw';
 import cloudShader from './shaders/clouds.glsl?raw';
@@ -32,6 +33,7 @@ export class Clouds {
       nudge: { value: new Vector2() },
       finest: { value: new Vector2() },
       turn: { value: 0 },
+      grains: { value: grainPicture() },
       steps: { value: 1 },
     };
     this.march = new ScreenPass({
