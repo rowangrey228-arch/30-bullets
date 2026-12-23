@@ -4,9 +4,10 @@ uniform vec3 shadeHigh;
 
 const float THICKNESS = 26.0;  // how quickly a cloud hides what is behind it, for each unit of the way
 
-// The deeper moonlight gets into the clouds, the more it takes on the color of the shade.
-vec3 bluer(float much) {
-  return mix(sunlight, shadeHigh * (sunlight.g / shadeHigh.g), much);
+// The less light is left, the more often the cloud has scattered it, and the bluer it is:
+// silver where it's bright, and the color of the shade where it's dark. 1 is as bright as the moonlight itself.
+vec3 tinted(float light) {
+  return light * mix(sunlight, shadeHigh * (sunlight.g / shadeHigh.g), 1.2 * exp(-1.8 * light));
 }
 
 // Where a ray stops, nothing is left to see. Even a hundredth of the moon would shine through as a ghost.

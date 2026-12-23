@@ -23,7 +23,6 @@ uniform sampler2D grains;   // an even grain without any order, see grain.js
 uniform float turn;         // from 0 to 1, new in every frame, so the grain differs every frame
 uniform int steps;          // how many steps a ray may take
 uniform sampler2D mist;     // the mist around the camera, see mist.glsl
-uniform vec3 shadeLow;
 uniform vec3 titleAt;       // where the title stands
 uniform vec3 haze;
 uniform sampler3D lit;      // the light in the clouds, see cloud-light.glsl
@@ -35,7 +34,7 @@ const float NEARNESS = 3.0;
 const vec3 STOPS = vec3(26.0, 9.0, 2.5);     // how quickly the cloud stops it,
 const vec3 KEEPS = vec3(0.40, 0.30, 0.20);   // how much it keeps its direction (0 = not at all, 1 = fully),
 const vec3 COUNTS = vec3(0.27, 0.19, 0.06);  // and how much of it there is
-const float SKYLIGHT = 0.36;   // how much of the sky's light the clouds catch
+const float SKYLIGHT = 0.14;   // how much light the clouds get from the sky, compared with the moonlight
 const float FOLDS = 0.15;      // how much light is left in the folds between the billows,
 const float TOPS = 1.25;       // and how much falls on top of them
 const vec2 HAZE_REACH = vec2(0.02, 0.25);   // how thick the air is above the deck, and below it
@@ -90,8 +89,8 @@ vec3 lightAt(vec3 p, vec3 ray, float t, float blur, vec3 onward, float open) {
   if (straight.x + straight.y + straight.z > 0.0) straight *= exp(-STOPS * closeBy(p, reach, blur));
   float sky = textureLod(lit, inBlock(p + ray * 0.25), 0.0).g;
   float swells = deckAt(p, 3.0).a;
-  vec3 here = sunlight * (straight.x + straight.y) + bluer(0.4) * straight.z + SKYLIGHT * mix(shadeLow, shadeHigh, sky * sky);
-  return here * mix(FOLDS, TOPS, open) * mix(0.8, 1.2, swells);
+  float light = straight.x + straight.y + straight.z + SKYLIGHT * sky * sky;
+  return tinted(light * mix(FOLDS, TOPS, open) * mix(0.8, 1.2, swells));
 }
 
 // The steps of a ray get longer with the distance. `n` counts them, also in parts.

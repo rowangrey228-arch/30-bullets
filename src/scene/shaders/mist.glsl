@@ -25,8 +25,7 @@ vec3 inTheMist(vec3 p, vec3 ray, float swells) {
   float sunk = max(TOP - 0.5 * (p.y + eye.y), 0.0);
   float ahead = dot(ray, normalize(moonPlace.xyz));
   float glow = 0.91 / pow(1.09 - 0.6 * ahead, 1.5) + exp(60.0 * (ahead - 1.0) - 5.0 * sunk);
-  float down = smoothstep(0.0, 1.2, sunk);
-  return bluer(mix(0.35, 0.90, down)) * SILVER * glow * exp(-FALLS * sunk) * mix(0.85, 1.15, swells) + dusk * down;
+  return tinted(SILVER * glow * exp(-FALLS * sunk) * mix(0.85, 1.15, swells)) + dusk * smoothstep(0.0, 1.2, sunk);
 }
 
 void main() {
