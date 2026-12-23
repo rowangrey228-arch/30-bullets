@@ -30,6 +30,7 @@ async function check(name, work, { width = 390, height = 844, allow = /^$/ } = {
   page.on('pageerror', (error) => complaints.push(error.message));
   claude.setReplies(['honey-bees']);
   try {
+    await page.clock.install();
     await page.goto(site.url);
     await work(page);
     assert.deepEqual(complaints, []);
@@ -43,6 +44,8 @@ async function check(name, work, { width = 390, height = 844, allow = /^$/ } = {
 }
 
 const go = (page) => page.getByRole('button', { name: words.button }).click();
+/** Skips the moment in which a second tap doesn't count. */
+const pause = (page) => page.clock.fastForward(1000);
 /** These visits have the calm page, which scrolls as a whole. This makes the panels scroll, as they do over the moving galaxy. */
 const letPanelsScroll = (page) => page.evaluate(() => {
   document.documentElement.dataset.mode = 'journey';
@@ -96,6 +99,7 @@ await check('Stop ends the work and the box is ready again', async (page) => {
   await go(page);
   await page.getByText(words.writing).waitFor();
   const before = claude.requests.at(-1);
+  await pause(page);
   await page.getByRole('button', { name: words.stop }).click();
   await page.getByRole('button', { name: words.button }).waitFor();
   assert.equal(await problem(page), '');
@@ -108,10 +112,64 @@ await check('an empty box and a text that is too long are explained at once', as
   const asked = claude.requests.length;
   await go(page);
   assert.equal(await problem(page), words.errors.empty);
+  await pause(page);
   await page.getByLabel(words.boxLabel).fill('a '.repeat(summarizer.longestText));
   await go(page);
   assert.match(await problem(page), /600,000 characters/);
   assert.equal(claude.requests.length, asked);
+});
+
+await check('a double tap counts once', async (page) => {
+  await letPanelsScroll(page);
+  const doubleTap = async (button) => {
+    const { x, y, width, height } = await page.locator(button).boundingBox();
+    for (let i = 0; i < 2; i += 1) await page.mouse.click(x + width / 2, y + height / 2);
+    await pause(page);
+  };
+  const state = () => page.evaluate(() => document.documentElement.dataset.tool);
+  let choosers = 0;
+  page.on('filechooser', () => { choosers += 1; });
+
+  claude.setReplies([{ content: [], ending: 'silent' }]);
+  await page.getByLabel(words.boxLabel).fill(TEXT);
+  await doubleTap('#go');
+  assert.equal(await state(), 'working');
+  await doubleTap('#go');
+  assert.equal(await state(), 'idle');
+
+  claude.setReplies(['honey-bees']);
+  await go(page);
+  await page.locator('#bullets li').first().waitFor();
+  await page.locator('#again').scrollIntoViewIfNeeded();
+  await doubleTap('#again');
+  assert.equal(await problem(page), '');
+  assert.equal(choosers, 0, 'the second tap opened the list of files');
+}, { width: 360, height: 640 });
+
+await check('Enter counts once, twice in a row or held down', async (page) => {
+  let asked = 0;
+  await page.route('**/api/summarize', () => { asked += 1; }); // This request never gets an answer.
+  const box = page.getByLabel(words.boxLabel);
+  await box.fill('https://example.com/article');
+  await box.focus();
+  await page.keyboard.press('Enter');
+  for (let i = 0; i < 3; i += 1) {
+    await pause(page);
+    await page.keyboard.down('Enter');
+  }
+  await page.keyboard.up('Enter');
+  assert.equal(asked, 1);
+  await page.getByRole('button', { name: words.stop }).click();
+
+  await pause(page);
+  await page.getByRole('button', { name: words.button }).focus();
+  for (let i = 0; i < 4; i += 1) {
+    await page.keyboard.down('Enter');
+    await pause(page);
+  }
+  await page.keyboard.up('Enter');
+  assert.equal(asked, 2);
+  assert.ok(await page.getByRole('button', { name: words.stop }).isVisible());
 });
 
 await check('Enter starts a new line in a text, and Ctrl+Enter sends it', async (page) => {
@@ -147,6 +205,7 @@ for (const [place, prepare] of [['on the calm page', () => {}], ['over the movin
       assert.ok(y >= 0 && y < 200, `the title of the ${list} list is at ${y}`);
       // This button is at the end of the list, so the list is scrolled now.
       await page.getByRole('button', { name: words.another }).click();
+      await pause(page);
     }
   });
 }
@@ -158,6 +217,7 @@ await check('near misses and notes are shown honestly', async (page) => {
   await page.locator('#bullets li').first().waitFor();
   assert.equal(await page.locator('#note').textContent(), 'Claude gave 27 points this time, not 30.');
   await page.getByRole('button', { name: words.another }).click();
+  await pause(page);
   claude.setReplies(['library-hours']);
   await page.getByLabel(words.boxLabel).fill(TEXT);
   await go(page);
@@ -192,6 +252,7 @@ await check('a visitor can make one summary after another', async (page) => {
     assert.equal(await page.locator('#bullets li').count(), 30);
     assert.doesNotMatch(await page.locator('body').innerText(), /limit|left today|tomorrow/i);
     await page.getByRole('button', { name: words.another }).click();
+    await pause(page);
   }
 });
 

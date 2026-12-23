@@ -8,6 +8,9 @@ import { fill } from './words.js';
 const { words } = settings;
 const find = (id) => document.getElementById(id);
 
+// Two taps closer together than this many milliseconds are a double tap.
+const DOUBLE_TAP = 600;
+
 export function startTool() {
   const form = find('ask');
   const box = find('input');
@@ -16,9 +19,24 @@ export function startTool() {
   let chosenPdf = null;
   let working = null;
   let shown = null;
+  let pressed = -Infinity; // when a button last changed what the form shows
+
+  // A double tap counts once. Its second half would hit what the first has just put there:
+  // "Stop", "Get 30 bullets" or, on a narrow phone, "Choose a PDF".
+  form.addEventListener('click', (event) => {
+    if (performance.now() - pressed > DOUBLE_TAP) return;
+    event.preventDefault();
+    event.stopPropagation();
+  }, { capture: true });
+
+  // A key that is held down counts once, too, except for new lines in the box.
+  find('tool').addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' && event.repeat && event.target !== box) event.preventDefault();
+  });
 
   form.addEventListener('submit', (event) => {
     event.preventDefault();
+    pressed = performance.now();
     if (working) working.abort();
     else summarize();
   });
@@ -29,7 +47,8 @@ export function startTool() {
     const isLink = /^\s*(https?:\/\/)?[^\s.]+\.\S+\s*$/i.test(box.value);
     if (event.ctrlKey || event.metaKey || (isLink && !event.shiftKey)) {
       event.preventDefault();
-      form.requestSubmit();
+      // Enter never stops the work, and one that is held down doesn't start it again and again.
+      if (!working && !event.repeat) form.requestSubmit();
     }
   });
 
@@ -48,6 +67,7 @@ export function startTool() {
 
   find('copy').addEventListener('click', copy);
   find('again').addEventListener('click', () => {
+    pressed = performance.now();
     setState('idle');
     find('summary').hidden = true;
     box.value = '';
