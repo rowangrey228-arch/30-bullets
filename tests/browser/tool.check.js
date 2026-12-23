@@ -302,6 +302,17 @@ await check('after choosing a PDF, the keyboard goes on to the next button', asy
   assert.deepEqual(await next(), { id: 'go', says, hasFrame: false });
 });
 
+await check('a connection that goes silent is given up, but not because the device slept', async (page) => {
+  await page.route('**/api/summarize', () => {}); // This request never gets an answer.
+  await page.getByLabel(words.boxLabel).fill(TEXT);
+  await go(page);
+  await page.clock.fastForward('02:00:00'); // Like the lid of a laptop, this only lets every timer ring once.
+  assert.ok(await page.getByText(words.reading).isVisible());
+  await page.clock.runFor('02:00');
+  await page.waitForFunction(() => document.querySelector('#problem').textContent);
+  assert.equal(await problem(page), words.errors.timeout);
+});
+
 await check('offline, a PDF says so as well', async (page) => {
   await page.locator('#pdf').setInputFiles(PDF);
   await page.context().setOffline(true);

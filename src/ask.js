@@ -5,6 +5,9 @@ import { fill } from './words.js';
 
 const { errors } = settings.words;
 const MOST = settings.summarizer.longestText;
+// The server sends a line at least every 10 seconds. After this many seconds without
+// one, the connection is dead, even if the browser hasn't noticed.
+const SILENCE = 90;
 
 /**
  * Something the visitor should read about. `pasteInstead` means pasting the text would help.
@@ -32,12 +35,21 @@ export async function askForSummary(request, { signal, onStage }) {
     throw new Problem('too_long', { message: fill(errors.too_long, { length, most: MOST }) });
   }
 
+  const connection = new AbortController();
+  signal.addEventListener('abort', () => connection.abort());
+  let silent = 0;
+  // Counted step by step, because no steps are made while a phone sleeps. The answer may have come by then.
+  const watch = setInterval(() => {
+    silent += 5;
+    if (silent >= SILENCE) connection.abort();
+  }, 5000);
+
   try {
     const response = await fetch('/api/summarize', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(request),
-      signal,
+      signal: connection.signal,
     });
     // The host's own error pages don't come as lines.
     if (!response.headers.get('content-type')?.includes('ndjson')) {
@@ -45,13 +57,17 @@ export async function askForSummary(request, { signal, onStage }) {
       throw new Problem({ 413: 'too_big', 504: 'timeout' }[response.status] ?? 'unknown', { forOwner: reason });
     }
     for await (const line of readLines(response.body)) {
+      silent = 0;
       if (line.type === 'stage') onStage(line.stage);
       if (line.type === 'error') throw new Problem(line.code, line);
       if (line.type === 'result') return line;
     }
   } catch (error) {
+    if (silent >= SILENCE) throw notArrived('timeout');
     if (error instanceof Problem || error.name === 'AbortError') throw error;
     throw notArrived('unknown');
+  } finally {
+    clearInterval(watch);
   }
   throw notArrived('unknown');
 }
