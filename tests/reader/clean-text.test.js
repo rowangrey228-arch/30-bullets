@@ -4,7 +4,7 @@ import settings from '../../settings.js';
 import { checkText } from '../../server/reader/index.js';
 import { cleanText } from '../../server/reader/clean-text.js';
 
-const limit = settings.summarizer.longestText;
+const most = settings.summarizer.longestText;
 
 test('text is tidied, not shortened', () => {
   assert.equal(cleanText('  One\u00A0two  \r\nthree\u2028four\n\n\n\nfive\u0000 '), 'One two\nthree\nfour\n\nfive');
@@ -35,10 +35,10 @@ test('checkText refuses nothing, too little and too much', () => {
   assert.throws(() => checkText(' \u200B\n'), { code: 'no_text' });
   assert.throws(() => checkText(undefined), { code: 'no_text' });
   assert.throws(() => checkText('Only a few words.'), { code: 'too_short' });
-  assert.equal(checkText('a'.repeat(limit)).length, limit);
-  assert.throws(() => checkText('a'.repeat(limit + 1)), (error) => {
+  assert.equal(checkText('a'.repeat(most)).length, most);
+  assert.throws(() => checkText('a'.repeat(most + 1)), (error) => {
     assert.equal(error.code, 'too_long');
-    assert.deepEqual(error.values, { length: limit + 1, limit });
+    assert.deepEqual(error.values, { length: most + 1, most });
     return true;
   });
 });

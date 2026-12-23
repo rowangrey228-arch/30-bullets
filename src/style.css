@@ -288,8 +288,7 @@ textarea:focus-visible {
 #bullets li:nth-child(-n + 5) { font-size: 1.16em; font-weight: 600; line-height: 1.5; }
 .note { margin-top: 1.6rem; color: var(--faint); }
 #summary footer { display: flex; flex-wrap: wrap; align-items: center; gap: 0.7rem 0.8rem; margin-top: 1.8rem; }
-.source { flex: 1 1 100%; }
-.source, .left { color: var(--faint); font-size: 0.95rem; }
+.source { flex: 1 1 100%; color: var(--faint); font-size: 0.95rem; }
 
 @media (max-width: 480px) {
   .actions { gap: 0.6rem; }

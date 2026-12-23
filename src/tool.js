@@ -116,7 +116,6 @@ export function startTool() {
     find('note').textContent = notes.join(' ');
 
     find('source').replaceChildren(sourceLabel(result.source));
-    find('left').textContent = fill(words.usesLeft, { left: result.left });
     find('copy').textContent = words.copy;
     find('summary').hidden = false;
     find('summary-title').focus({ preventScroll: true });

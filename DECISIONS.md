@@ -27,12 +27,11 @@ What was decided while building this site, and why. Newest at the bottom of each
 - **If the second try fails for another reason, the visitor still gets the near miss from the first.**
 - **If Claude's safety check declines a source, the request may be answered by another Claude model that Anthropic chooses.** This is Anthropic's own fallback setting. Without it, harmless pages about medicine or security could fail. The second model continues where the first stopped, so what the first one wrote is kept.
 
-## Limits and costs
+## Costs
 
-- **10 summaries per visitor per day, 100 for everyone together, 300,000 characters per source.** All three are in `settings.js`.
-- **The daily count is kept in Vercel's free cache, so it is approximate.** The spending limit you set at Anthropic is the real safety net. A stricter count would need a database account.
+- **Everyone can make as many summaries as they like.** `BUILD.md` asks for a daily limit per visitor, and the site had one, but the owner decided against it. The Claude credit is bought in advance and doesn't refill by itself, so the owner can't lose more than that. The finished code and its tests are in commit `b9259d1` if it is ever wanted again.
+- **One source can have up to 300,000 characters.** That is a number in `settings.js`. Reading and writing up one text has to fit in the 5 minutes that Vercel allows.
 - **On a Vercel preview, an error also says what the owner has to fix.** Only the owner can open a preview, and a beginner won't find the answer in the host's log. The public site shows visitors the plain message only. No message ever contains any part of the key.
-- **Visitors are counted by a scrambled form of their internet address.** The address itself is never saved.
 
 ## Testing without keys
 

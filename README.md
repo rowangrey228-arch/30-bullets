@@ -23,32 +23,31 @@ You always see the title, the bullets, a copy button and the source. If a source
 - **Pages behind a paywall or a login.** The site says so and asks you to paste the text.
 - **Sites that block automatic readers.** Some news sites and most social networks do this. Paste the text instead.
 - **Scanned PDFs.** They are pictures of text. The site says so.
-- **Very long texts.** The limit is 300,000 characters, about 50,000 words. The site never cuts a text quietly. It tells you it's too long.
+- **Very long texts.** One text can have up to 300,000 characters, about 50,000 words. The site never cuts a text quietly. It tells you it's too long.
 - **Google search result pages and Google Sheets.** Open the result you want and paste its link.
 
 ## What it costs
 
 | Part | Cost |
 |---|---|
-| Hosting (Vercel's free Hobby plan) | Free, for personal use only. If you pass the free limits, the site pauses. It doesn't charge you. |
+| Hosting (Vercel's free Hobby plan) | Free, for personal use only. If the site gets very busy, Vercel pauses it. It doesn't charge you. |
 | Claude, a normal article | About 2 to 4 cents |
 | Claude, a very long Wikipedia page | About 10 cents |
-| Claude, the longest text allowed | About 20 to 40 cents |
+| Claude, the longest text it takes | About 20 to 40 cents |
 
-Claude is the only part that costs money. Two things protect you:
+Claude is the only part that costs money. Everyone who can open the site can make as many summaries as they like, and each one is paid from the Claude credit you bought. When that credit is used up, the site says so and stops until you buy more.
 
-1. **Your spending limit at Anthropic** (step 1 below). This is the real safety net.
-2. **Daily limits on the site:** 10 summaries per visitor and 100 for everyone together. The count is approximate. You can change both numbers in `settings.js`.
+**Keep auto-reload off** on Anthropic's [Billing](https://platform.claude.com/spending/billing) page. Then nothing more is ever taken from your card by itself.
 
 ## Switch it on
 
 You do this once. Never put the key in a file on GitHub. This repository is public, so anyone could use it.
 
-### 1. Get your Claude key and set a spending limit
+### 1. Buy Claude credit and get your key
 
 1. Go to [platform.claude.com](https://platform.claude.com/) and sign up. This account is separate from the Claude app.
-2. Add a payment method or credit when it asks.
-3. Open [Spend limits](https://platform.claude.com/spending/spend-limits). Next to **Monthly spend limit**, click **Set limit** or **Adjust limit**. Enter an amount you're happy to lose in a bad month, such as `10`, and save.
+2. Open [Billing](https://platform.claude.com/spending/billing) and click **Buy credits**. The smallest amount is $5. Start small: credit can't be refunded, and it expires after a year.
+3. Leave **auto-reload** off.
 4. Open [API keys](https://platform.claude.com/keys/api-keys) and click **Create key**. If it first offers other ways to connect, click **Somewhere else**.
 5. Fill it in like this:
    - **Name:** `30-bullets`
@@ -97,7 +96,7 @@ Vercel updates your site by itself in a minute or two. If you made a typo, the u
 | "404: NOT_FOUND" | You opened the main address, but the site isn't on `main` yet. Do [step 3](#3-make-this-version-the-live-one), or open the [preview](https://30-bullets-git-claude-optimistic-carson-fttgd3-30-1eb3.vercel.app). |
 | "This site isn't switched on yet" | This version has no Claude key. Do step 2, then redeploy. |
 | "This site needs a fix from its owner" | The key or the model name is wrong. On a preview, the site says below the message what to fix. On the public site, try again, then open your project on Vercel and click **Logs**. The red line says what to fix. The free plan keeps it for only an hour. |
-| "This site has used up its budget for now" | You reached your spending limit, or your credit ran out. Raise it at [Spend limits](https://platform.claude.com/spending/spend-limits). |
+| "This site has used up its budget for now" | Your Claude credit is used up. Open [Billing](https://platform.claude.com/spending/billing) and click **Buy credits**. If there is still credit, you once set a monthly amount at Anthropic and reached it. Raise it [here](https://platform.claude.com/spending/spend-limits). |
 
 **To redeploy** after you change the key: open your project on Vercel and click **Deployments**. Find the top one marked **Production**, or the top one marked **Preview** if you haven't done step 3 yet. Click the three dots next to it, then **Redeploy**.
 

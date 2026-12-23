@@ -62,7 +62,6 @@ export default {
     source: 'Source',
     pastedText: 'Text you pasted',
     another: 'Summarize something else',
-    usesLeft: '{left} left today',
     wrongCount: 'Claude gave {count} points this time, not 30.',
     skippedPages: 'Pages with no readable text, not included: {count}.',
 
@@ -70,11 +69,11 @@ export default {
     needsJavaScript: 'This page needs JavaScript to work. Please switch it on in your browser.',
 
     // What visitors see when something can't be done. The words in curly
-    // brackets, like {limit}, are filled in by the site. Keep them as they are.
+    // brackets, like {length}, are filled in by the site. Keep them as they are.
     errors: {
       empty: 'Paste some text or a link first.',
       too_short: 'That is too short to summarize. Paste a few sentences or a link.',
-      too_long: 'That is too long: {length} characters. The limit is {limit}. Paste the part you need.',
+      too_long: 'That is too long to read at once: {length} characters. Paste the part you need, up to {most}.',
       too_big: 'That file is too big to read here. Paste the part you need.',
       broken_link: 'That link doesn\'t open. Check it, or paste the text instead.',
       private_address: 'That link goes to a private address, so this site won\'t open it. Paste the text instead.',
@@ -87,9 +86,6 @@ export default {
       scanned_pdf: 'That PDF is made of pictures, so it has no text to read. Paste the text instead.',
       locked_pdf: 'That PDF is locked with a password. Paste the text instead.',
       broken_pdf: 'That PDF can\'t be opened. Paste the text instead.',
-      visitor_limit: 'You\'ve used all {limit} summaries for today. Come back tomorrow.',
-      site_limit: 'This site has done all its summaries for today. Come back tomorrow.',
-      too_many_tries: 'That\'s a lot of tries for one day. Come back tomorrow.',
       claude_busy: 'Claude is busy right now. Try again in a minute.',
       claude_declined: 'Claude declined to summarize that. Try a different source.',
       claude_failed: 'The summary didn\'t come out right. Try again.',
@@ -112,13 +108,6 @@ export default {
     // How hard Claude thinks first: 'low', 'medium' or 'high'.
     // Higher is slower and costs more.
     effort: 'medium',
-
-    // How many summaries one visitor can make in a day.
-    perVisitorPerDay: 10,
-
-    // How many summaries all visitors together can make in a day.
-    // This protects your wallet if the site suddenly gets popular.
-    everyonePerDay: 100,
 
     // The longest text it accepts, in characters (letters, spaces and all).
     // 300000 is about 50,000 words, or a 170-page book. Higher costs more.

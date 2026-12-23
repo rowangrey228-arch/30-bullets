@@ -11,6 +11,7 @@ A one-page site: paste text or a link, get 30 bullet points. The owner is a begi
 - Text from a source or from an AI is shown as text, never as HTML.
 - The tool must work when the 3D background doesn't. Nothing in the tool may depend on `src/scene/`.
 - No YouTube and no videos. The owner dropped them, so don't add or mention them, although `BUILD.md` still describes them.
+- No limit on how many summaries people make. The owner dropped it, so don't add or mention one, although `BUILD.md` still asks for it.
 - Tests never call a paid service. They use the fake servers in `tests/helpers/` and saved replies in `tests/replies/`.
 - Before every push: `npm test` and `npm run build` must pass. Push after each working step, and push early versions of a new design often. Vercel shows every push, and the owner watches it there, so the tool must work in each one.
 - Log choices that a later reader would question in `DECISIONS.md`.

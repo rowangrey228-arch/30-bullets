@@ -6,7 +6,6 @@ A short plan for building the site in `BUILD.md`. Choices and their reasons are 
 
 ```
 visitor → page (src/) → POST /api/summarize → server/handler.js
-                                                 ├─ server/limits.js     daily limits
                                                  ├─ server/reader/       input → plain text
                                                  └─ server/writer/       plain text → 30 bullets (Claude)
 ```
@@ -63,7 +62,7 @@ writeSummary({ title, author, published, url, text }, {
 ```
 {"type":"stage","stage":"reading"}      also "writing", "checking"
 {"type":"ping"}                         keeps slow connections open
-{"type":"result","title":…,"bullets":[…],"note":…,"complete":true,"skippedPages":0,"source":{"kind":…,"url":…,"name":…},"left":9}
+{"type":"result","title":…,"bullets":[…],"note":…,"complete":true,"skippedPages":0,"source":{"kind":…,"url":…,"name":…}}
 {"type":"error","code":…,"message":…,"pasteInstead":true}
 ```
 

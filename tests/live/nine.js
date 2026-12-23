@@ -10,7 +10,6 @@ import { createRequire } from 'node:module';
 import { fetch, ProxyAgent } from 'undici';
 import { startSite } from '../../scripts/serve.js';
 import { createHandler } from '../../server/handler.js';
-import { createLimits } from '../../server/limits.js';
 import { readSource } from '../../server/reader/index.js';
 import settings from '../../settings.js';
 import { startFakeClaude } from '../helpers/fake-claude.js';
@@ -29,10 +28,7 @@ const claude = await startFakeClaude();
 process.env.CLAUDE_API_URL = claude.url;
 process.env.ANTHROPIC_API_KEY = 'test-key';
 const site = await startSite({
-  handle: createHandler({
-    read: (input, options) => readSource(input, { ...options, dispatcher }),
-    limits: createLimits({ cache: { get: async () => null, set: async () => {} } }),
-  }),
+  handle: createHandler({ read: (input, options) => readSource(input, { ...options, dispatcher }) }),
 });
 const browser = await chromium.launch();
 

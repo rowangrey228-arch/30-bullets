@@ -4,7 +4,7 @@ import settings from '../settings.js';
 import { fill } from './words.js';
 
 const { errors } = settings.words;
-const LIMIT = settings.summarizer.longestText;
+const MOST = settings.summarizer.longestText;
 
 /**
  * Something the visitor should read about. `pasteInstead` means pasting the text would help.
@@ -22,8 +22,8 @@ export class Problem extends Error {
 export async function askForSummary(request, { signal, onStage }) {
   const { length } = request.input;
   if (!request.input.trim()) throw new Problem('empty');
-  if (length > LIMIT) {
-    throw new Problem('too_long', { message: fill(errors.too_long, { length, limit: LIMIT }) });
+  if (length > MOST) {
+    throw new Problem('too_long', { message: fill(errors.too_long, { length, most: MOST }) });
   }
 
   try {

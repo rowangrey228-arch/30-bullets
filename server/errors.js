@@ -9,7 +9,6 @@ const PASTE_INSTEAD = new Set([
 // Problems that happen before any work starts get a matching HTTP status.
 const STATUS = {
   empty: 400, too_short: 400, too_long: 413,
-  visitor_limit: 429, site_limit: 429, too_many_tries: 429,
   not_set_up: 503,
 };
 
@@ -53,7 +52,7 @@ function describe(cause) {
   return [cause.status, cause.name, cause.apiMessage ?? cause.message].filter(Boolean).join(' · ').slice(0, 500);
 }
 
-/** Puts values into words such as 'The limit is {limit}.' */
+/** Puts values into words such as 'That is too long: {length} characters.' */
 export function fill(words, values = {}) {
   return words.replace(/\{(\w+)\}/g, (whole, name) => {
     const value = values[name];

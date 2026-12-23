@@ -1,5 +1,4 @@
 import { SiteError } from './errors.js';
-import { createLimits } from './limits.js';
 import { checkText, readSource } from './reader/index.js';
 import { writeSummary } from './writer/index.js';
 import { findKey } from './writer/problems.js';
@@ -13,7 +12,7 @@ const LARGEST_REQUEST = 4_500_000;
  * Answers POST /api/summarize. The answer is one JSON object per line, sent as
  * the work goes on. PLAN.md lists the kinds of line.
  */
-export function createHandler({ read = readSource, write = writeSummary, limits = createLimits() } = {}) {
+export function createHandler({ read = readSource, write = writeSummary } = {}) {
   return async function handle(request) {
     if (request.method !== 'POST') return new Response(null, { status: 405, headers: { allow: 'POST' } });
     // Other websites can't send this type from a visitor's browser without permission.
@@ -23,27 +22,18 @@ export function createHandler({ read = readSource, write = writeSummary, limits 
     try {
       const { input, file } = await readRequest(request);
       findKey(); // Without one there is no point in reading anything.
-      const visitor = limits.forVisitor(request);
-      await visitor.startTry();
 
       return streamLines(request.signal, async (send, signal) => {
         const onStage = (stage) => send({ type: 'stage', stage });
         onStage('reading');
         const source = file ? fromChosenFile(input, file) : await read(input, { signal });
-        const left = await visitor.takeSummary();
-        try {
-          const summary = await write(source, { onStage, signal });
-          send({
-            type: 'result',
-            ...summary,
-            skippedPages: source.skippedPages ?? 0,
-            source: { kind: source.kind, url: source.url, name: file?.name ?? null },
-            left,
-          });
-        } catch (error) {
-          if (error.billed === false) await visitor.giveBack();
-          throw error;
-        }
+        const summary = await write(source, { onStage, signal });
+        send({
+          type: 'result',
+          ...summary,
+          skippedPages: source.skippedPages ?? 0,
+          source: { kind: source.kind, url: source.url, name: file?.name ?? null },
+        });
       });
     } catch (error) {
       const known = explain(error);

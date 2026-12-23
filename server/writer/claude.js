@@ -1,6 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import settings from '../../settings.js';
-import { explainProblem, findKey, isAboutMoney, keyAdvice, ownerFix, problem } from './problems.js';
+import { SiteError } from '../errors.js';
+import { explainProblem, findKey, isAboutMoney, keyAdvice, ownerFix } from './problems.js';
 import { systemPrompt, userMessage } from './prompt.js';
 
 // While Claude thinks it sends a sign of life about once a second, so after a minute of silence
@@ -12,10 +13,6 @@ const LONGEST_WAIT = 10;
 
 // When Claude's safety check stops an answer, another Claude model may take over.
 const WITH_FALLBACKS = { fallbacks: 'default', betas: ['server-side-fallback-2026-07-01'] };
-
-// Anthropic charges for these refusals even if nothing was written yet:
-// https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback/pricing
-const BILLED_REFUSALS = ['bio', 'frontier_llm', 'reasoning_extraction'];
 
 /** Sends one source to Claude and returns { text, cutOff }. */
 export async function askClaude(source, { reminder, signal }) {
@@ -29,12 +26,7 @@ export async function askClaude(source, { reminder, signal }) {
     output_config: { effort },
   };
 
-  let begun = false;
-  const send = (extras) => client.beta.messages.stream({ ...request, ...extras }, { signal })
-    .on('connect', () => { begun = true; })
-    .finalMessage();
-
-  const stoppedBefore = signal?.aborted;
+  const send = (extras) => client.beta.messages.stream({ ...request, ...extras }, { signal }).finalMessage();
   let answer;
   try {
     answer = await send(WITH_FALLBACKS).catch((error) => {
@@ -42,13 +34,10 @@ export async function askClaude(source, { reminder, signal }) {
       return send(); // The fallback setting is a trial version that may be withdrawn one day.
     });
   } catch (error) {
-    // Anthropic charges for a request that we stop or lose halfway, but not for one that fails on its side.
-    if (signal?.aborted) throw Object.assign(error, { billed: !stoppedBefore });
-    const lostHalfway = error instanceof Anthropic.APIConnectionTimeoutError || (begun && !error.type);
-    const tooLong = await checkLength(client, request, source.text, error);
-    throw tooLong ?? explainProblem(error, { billed: lostHalfway });
+    if (signal?.aborted) throw error;
+    throw await checkLength(client, request, source.text, error) ?? explainProblem(error);
   }
-  if (answer.stop_reason === 'refusal') throw problem('claude_declined', { billed: wasBilled(answer) });
+  if (answer.stop_reason === 'refusal') throw new SiteError('claude_declined');
   return {
     // The model that takes over goes on exactly where the text stopped, so all pieces belong together.
     text: answer.content.filter((block) => block.type === 'text').map((block) => block.text).join(''),
@@ -89,18 +78,11 @@ async function checkLength(client, { model, system, messages }, text, error) {
   if (![400, 413].includes(error.status) || isAboutMoney(error)) return null;
   try {
     const { input_tokens: tokens } = await client.messages.countTokens({ model, system, messages });
-    const { max_input_tokens: most } = await client.models.retrieve(model);
-    if (!most || tokens <= most) return null;
-    const limit = Math.floor((text.length * most) / tokens / 1000) * 1000;
-    return problem('too_long', { cause: error, values: { length: text.length, limit } });
+    const { max_input_tokens: mostTokens } = await client.models.retrieve(model);
+    if (!mostTokens || tokens <= mostTokens) return null;
+    const most = Math.floor((text.length * mostTokens) / tokens / 1000) * 1000;
+    return new SiteError('too_long', { cause: error, values: { length: text.length, most } });
   } catch {
     return null;
   }
-}
-
-/** Anything written before a refusal is charged for, and so are some kinds of refusal without any text. */
-function wasBilled({ content, stop_details: details }) {
-  const refusals = [details?.category, ...content.map((block) => block.trigger?.category)];
-  return content.some((block) => block.type !== 'fallback')
-    || refusals.some((category) => BILLED_REFUSALS.includes(category));
 }

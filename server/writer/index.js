@@ -1,6 +1,6 @@
 import settings from '../../settings.js';
+import { SiteError } from '../errors.js';
 import { askClaude } from './claude.js';
-import { problem } from './problems.js';
 import { readAnswer } from './read-answer.js';
 
 const WANTED = 30;
@@ -19,7 +19,6 @@ export async function writeSummary(source, { onStage = () => {}, signal } = {}) 
   try {
     second = await tryOnce(source, { signal, reminder: reminderAbout(first) });
   } catch (error) {
-    error.billed = true; // the first try was paid for
     // A near miss from the first try is still more useful than an error, also when
     // time runs out. A visitor who pressed Stop or left doesn't need it.
     const stopped = signal?.aborted && signal.reason?.name !== 'TimeoutError';
@@ -28,7 +27,7 @@ export async function writeSummary(source, { onStage = () => {}, signal } = {}) 
   if (second && isRight(second)) return toSummary(second, source);
 
   const usable = [second, first].filter((answer) => answer?.bullets.length > 0);
-  if (usable.length === 0) throw problem('claude_failed', { billed: true });
+  if (usable.length === 0) throw new SiteError('claude_failed');
   usable.sort((a, b) => distance(a) - distance(b));
   return toSummary(usable[0], source);
 }

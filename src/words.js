@@ -1,4 +1,4 @@
-/** Puts values into words such as '{left} left today'. */
+/** Puts values into words such as 'Ready: {name}'. */
 export function fill(words, values = {}) {
   return words.replace(/\{(\w+)\}/g, (whole, name) => {
     const value = values[name];

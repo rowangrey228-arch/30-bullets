@@ -2,10 +2,8 @@ import assert from 'node:assert/strict';
 import { afterEach, beforeEach, test } from 'node:test';
 import { SiteError } from '../../server/errors.js';
 import { createHandler } from '../../server/handler.js';
-import { createLimits } from '../../server/limits.js';
 import settings from '../../settings.js';
 
-const memoryOnly = { get: async () => null, set: async () => {} };
 const source = { kind: 'article', title: 'A title', text: 'Some text.', url: 'https://example.com/a', skippedPages: 0 };
 const summary = { title: 'A title', bullets: Array.from({ length: 30 }, (_, i) => `Fact ${i + 1}`), note: null, complete: true };
 
@@ -20,11 +18,11 @@ afterEach(() => {
 });
 
 function site({ read = async () => source, write = async () => summary } = {}) {
-  const handle = createHandler({ read, write, limits: createLimits({ cache: memoryOnly }) });
+  const handle = createHandler({ read, write });
   return async (body, { signal, headers } = {}) => {
     const response = await handle(new Request('http://site.example/api/summarize', {
       method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-real-ip': '203.0.113.5', ...headers },
+      headers: { 'content-type': 'application/json', ...headers },
       body: typeof body === 'string' ? body : JSON.stringify(body),
       signal,
     }));
@@ -33,7 +31,7 @@ function site({ read = async () => source, write = async () => summary } = {}) {
   };
 }
 
-test('a summary arrives with its stages, source and how many are left', async () => {
+test('a summary arrives with its stages and its source', async () => {
   const ask = site({
     read: async () => source,
     write: async (given, { onStage }) => { onStage('writing'); assert.equal(given.text, source.text); return summary; },
@@ -46,30 +44,24 @@ test('a summary arrives with its stages, source and how many are left', async ()
     ...summary,
     skippedPages: 0,
     source: { kind: 'article', url: 'https://example.com/a', name: null },
-    left: settings.summarizer.perVisitorPerDay - 1,
   });
 });
 
-test('a problem while reading is explained and costs no summary', async () => {
-  let broken = true;
-  const ask = site({ read: async () => { if (broken) throw new SiteError('paywalled'); return source; } });
+test('a problem while reading is explained, and Claude is never asked', async () => {
+  const ask = site({
+    read: async () => { throw new SiteError('paywalled'); },
+    write: async () => assert.fail('asked Claude, which costs money'),
+  });
   const { lines } = await ask({ input: 'https://example.com/a' });
   assert.deepEqual(lines.at(-1), {
     type: 'error', code: 'paywalled', message: settings.words.errors.paywalled, pasteInstead: true,
   });
-  broken = false;
-  assert.equal((await ask({ input: 'https://example.com/a' })).lines.at(-1).left, settings.summarizer.perVisitorPerDay - 1);
 });
 
-test('a failed summary is given back only when it cost nothing', async () => {
-  const fail = (billed) => Object.assign(new SiteError('claude_busy'), { billed });
-  let next = fail(false);
-  const ask = site({ write: async () => { if (next) throw next; return summary; } });
-  await ask({ input: 'x' });
-  next = fail(true);
-  await ask({ input: 'x' });
-  next = null;
-  assert.equal((await ask({ input: 'x' })).lines.at(-1).left, settings.summarizer.perVisitorPerDay - 2);
+test('one visitor can make as many summaries as they like', async () => {
+  const ask = site();
+  const answers = await Promise.all(Array.from({ length: 500 }, () => ask({ input: 'x' })));
+  assert.ok(answers.every(({ status, lines }) => status === 200 && lines.at(-1).type === 'result'));
 });
 
 test('surprises are logged for the owner and never shown to the visitor', async (t) => {
@@ -115,7 +107,7 @@ test('requests that make no sense are refused', async () => {
   assert.equal((await ask('{"input": "x')).status, 500);
   assert.equal((await ask({ input: 'x' }, { headers: { 'content-type': 'text/plain' } })).status, 415);
   assert.equal((await ask({ input: 'x'.repeat(5_000_000) })).lines[0].code, 'too_big');
-  const handle = createHandler({ limits: createLimits({ cache: memoryOnly }) });
+  const handle = createHandler();
   assert.equal((await handle(new Request('http://site.example/api/summarize'))).status, 405);
 });
 
@@ -136,7 +128,6 @@ test('when the visitor leaves, the work stops', async () => {
   const leave = new AbortController();
   let stopped = false;
   const handle = createHandler({
-    limits: createLimits({ cache: memoryOnly }),
     read: (input, { signal }) => new Promise((resolve, reject) => {
       signal.addEventListener('abort', () => { stopped = true; reject(signal.reason); });
     }),

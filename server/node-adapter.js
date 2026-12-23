@@ -12,8 +12,6 @@ export function toNodeHandler(handle) {
 
     const headers = new Headers();
     for (const [name, value] of Object.entries(req.headers)) headers.set(name, String(value));
-    headers.delete('x-forwarded-for');
-    headers.set('x-real-ip', req.socket.remoteAddress ?? 'unknown');
 
     const hasBody = !['GET', 'HEAD'].includes(req.method);
     const response = await handle(new Request(new URL(req.originalUrl ?? req.url, 'http://localhost'), {

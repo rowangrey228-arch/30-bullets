@@ -30,9 +30,7 @@ export function checkText(text) {
   if (!clean) throw new SiteError('no_text');
   if (clean.length < SHORTEST_TEXT) throw new SiteError('too_short');
 
-  const limit = settings.summarizer.longestText;
-  if (clean.length > limit) {
-    throw new SiteError('too_long', { values: { length: clean.length, limit } });
-  }
+  const most = settings.summarizer.longestText;
+  if (clean.length > most) throw new SiteError('too_long', { values: { length: clean.length, most } });
   return clean;
 }

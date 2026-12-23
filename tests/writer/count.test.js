@@ -87,8 +87,8 @@ test('repeated bullets do not count towards 30', async () => {
   assert.equal((await summarize(repeats)).count, 28);
 });
 
-test('no bullets twice is a failure that cost money', async () => {
-  await assert.rejects(summarize('no-bullets'), { code: 'claude_failed', billed: true });
+test('no bullets twice is a failure', async () => {
+  await assert.rejects(summarize('no-bullets'), { code: 'claude_failed' });
   assert.equal(claude.requests.length, 2);
 });
 
@@ -99,7 +99,7 @@ test('an answer that was cut off is never shown', async () => {
     assert.equal((await summarize(cutOff, 'honey-bees-27')).count, 27);
     assert.match(reminderIn(claude.requests[1]), /was cut off/);
     assert.equal((await summarize('honey-bees-27', cutOff)).count, 27);
-    await assert.rejects(summarize(cutOff), { code: 'claude_failed', billed: true });
+    await assert.rejects(summarize(cutOff), { code: 'claude_failed' });
   }
 });
 
@@ -109,8 +109,8 @@ test('if the second try fails, a near miss from the first is still shown', async
   assert.equal((await summarize('honey-bees-33', 'declined')).count, 33);
 });
 
-test('if the second try fails and the first was useless, the first still cost money', async () => {
-  await assert.rejects(summarize('no-bullets', 'error-overloaded'), { code: 'claude_busy', billed: true });
+test('if the second try fails and the first was useless, the visitor hears why', async () => {
+  await assert.rejects(summarize('no-bullets', 'error-overloaded'), { code: 'claude_busy' });
 });
 
 test('an answer without a title gets the one of the source', async () => {

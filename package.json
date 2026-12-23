@@ -16,7 +16,6 @@
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",
     "@mozilla/readability": "^0.6.0",
-    "@vercel/functions": "^4.0.7",
     "linkedom": "^0.18.15",
     "pdfjs-dist": "^6.5.438",
     "three": "^0.188.0",

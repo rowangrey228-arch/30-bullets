@@ -4,7 +4,6 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { createHandler } from '../../server/handler.js';
-import { createLimits } from '../../server/limits.js';
 import { startSite } from '../../scripts/serve.js';
 import settings from '../../settings.js';
 import { startFakeClaude } from '../helpers/fake-claude.js';
@@ -17,17 +16,11 @@ const claude = await startFakeClaude();
 process.env.CLAUDE_API_URL = claude.url;
 process.env.ANTHROPIC_API_KEY = 'test-key';
 
-// Every check starts with a new day's worth of summaries.
-const noCache = { get: async () => null, set: async () => {} };
-let limits;
-const site = await startSite({
-  handle: createHandler({ limits: { forVisitor: (request) => limits.forVisitor(request) } }),
-});
+const site = await startSite({ handle: createHandler() });
 const browser = await chromium.launch();
 
 let failed = 0;
 async function check(name, work, { width = 390, height = 844, allow = /^$/ } = {}) {
-  limits = createLimits({ cache: noCache });
   const context = await browser.newContext({
     viewport: { width, height }, permissions: ['clipboard-read', 'clipboard-write'], reducedMotion: 'reduce',
   });
@@ -52,14 +45,13 @@ async function check(name, work, { width = 390, height = 844, allow = /^$/ } = {
 const go = (page) => page.getByRole('button', { name: words.button }).click();
 const problem = (page) => page.getByRole('alert').textContent();
 
-await check('pasted text becomes a title, 30 bullets, a source and a count', async (page) => {
+await check('pasted text becomes a title, 30 bullets and a source', async (page) => {
   await page.getByLabel(words.boxLabel).fill(TEXT);
   await go(page);
   await page.locator('#bullets li').first().waitFor();
   assert.equal(await page.locator('#bullets li').count(), 30);
   assert.ok((await page.locator('#summary-title').textContent()).length > 3);
   assert.equal(await page.locator('#source').textContent(), words.pastedText);
-  assert.match(await page.locator('#left').textContent(), /^\d+ left today$/);
   assert.equal(await page.locator('#status').textContent(), '');
 });
 
@@ -107,7 +99,7 @@ await check('Stop ends the work and the box is ready again', async (page) => {
   assert.ok(before.hungUp, 'the request to Claude went on');
 });
 
-await check('an empty box and a text over the limit are explained at once', async (page) => {
+await check('an empty box and a text that is too long are explained at once', async (page) => {
   const asked = claude.requests.length;
   await go(page);
   assert.equal(await problem(page), words.errors.empty);
@@ -170,17 +162,16 @@ await check('when the connection is lost, it says so', async (page) => {
   assert.equal(await problem(page), words.errors.offline);
 }, { allow: /ERR_INTERNET_DISCONNECTED/ });
 
-await check('after the last summary of the day, it says to come back tomorrow', async (page) => {
-  for (let i = 0; i < summarizer.perVisitorPerDay; i += 1) {
-    await page.evaluate((input) => fetch('/api/summarize', {
-      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ input }),
-    }).then((response) => response.text()), TEXT);
+await check('a visitor can make one summary after another', async (page) => {
+  for (let i = 0; i < 25; i += 1) {
+    await page.getByLabel(words.boxLabel).fill(TEXT);
+    await go(page);
+    await page.locator('#bullets li').first().waitFor();
+    assert.equal(await page.locator('#bullets li').count(), 30);
+    assert.doesNotMatch(await page.locator('body').innerText(), /limit|left today|tomorrow/i);
+    await page.getByRole('button', { name: words.another }).click();
   }
-  await page.getByLabel(words.boxLabel).fill(TEXT);
-  await go(page);
-  await page.waitForFunction(() => document.querySelector('#problem').textContent);
-  assert.equal(await problem(page), `You've used all ${summarizer.perVisitorPerDay} summaries for today. Come back tomorrow.`);
-}, { allow: /429/ });
+});
 
 for (const width of [320, 390, 768, 1440]) {
   await check(`nothing sticks out sideways at ${width} pixels`, async (page) => {

@@ -43,7 +43,7 @@ test('problems only the owner can fix put one line in the log', async (t) => {
     [{ status: 403, body: { type: 'error', error: { type: 'permission_error', message: 'Not\nyou.' } } }, /Not you\.$/],
     [{ status: 403, body: 'a page from something in between' }, /answer: 403$/],
   ]) {
-    const lines = await fails(t, () => summarize(reply), { code: 'owner_fix', billed: false });
+    const lines = await fails(t, () => summarize(reply), { code: 'owner_fix' });
     assert.equal(lines.length, 1);
     assert.match(lines[0], advice);
     assert.doesNotMatch(lines[0], /test-key|private text|\n/);
@@ -60,7 +60,7 @@ test('a rejected key gets the likely reason, and is never shown', async (t) => {
     ['sk-ant-api03-R2D2abcd', /deleted, has expired, or a part is missing/],
   ]) {
     process.env.ANTHROPIC_API_KEY = key;
-    const [line] = await fails(t, () => summarize('error-bad-key'), { code: 'owner_fix', billed: false });
+    const [line] = await fails(t, () => summarize('error-bad-key'), { code: 'owner_fix' });
     assert.match(line, reason);
     assert.doesNotMatch(line, /R2D2|abcd|igAA/);
   }
@@ -74,7 +74,7 @@ test('every way of running out of money is recognised', async (t) => {
     'error-own-limit', 'error-no-credit', 'error-monthly-cap',
     { status: 402, body: { type: 'error', error: { type: 'billing_error', message: 'Check your payment details.' } } },
   ]) {
-    assert.deepEqual(await fails(t, () => summarize(reply), { code: 'out_of_budget', billed: false }), []);
+    assert.deepEqual(await fails(t, () => summarize(reply), { code: 'out_of_budget' }), []);
   }
   claude.requests.length = 0;
   await fails(t, () => summarize('error-own-limit'), { code: 'out_of_budget' });
@@ -84,7 +84,7 @@ test('every way of running out of money is recognised', async (t) => {
 test('a busy Claude is asked three times', async (t) => {
   for (const reply of ['error-too-many-requests', 'error-overloaded', 'error-server']) {
     claude.requests.length = 0;
-    await fails(t, () => summarize(reply), { code: 'claude_busy', billed: false });
+    await fails(t, () => summarize(reply), { code: 'claude_busy' });
     assert.equal(claude.requests.length, 3, reply);
   }
   assert.equal((await summarize('error-overloaded', 'honey-bees')).complete, true);
@@ -93,18 +93,17 @@ test('a busy Claude is asked three times', async (t) => {
 test('a visitor never waits long for a busy Claude', async (t) => {
   const error = { type: 'rate_limit_error', message: 'Slow down.' };
   const comeBackLater = { status: 429, headers: { 'retry-after': '40' }, body: { type: 'error', error } };
-  await fails(t, () => summarize(comeBackLater), { code: 'claude_busy', billed: false });
+  await fails(t, () => summarize(comeBackLater), { code: 'claude_busy' });
   assert.equal(claude.requests.length, 1);
 });
 
-test('a connection that drops halfway probably cost money', async (t) => {
-  await fails(t, () => summarize(answerWith(half, { ending: 'dropped' })), { code: 'claude_busy', billed: true });
-  assert.equal(claude.requests.length, 1);
-});
-
-test('Anthropic does not charge for an answer that fails on its side', async (t) => {
-  const overloaded = answerWith(half, { error: { type: 'overloaded_error', message: 'Overloaded' } });
-  await fails(t, () => summarize(overloaded), { code: 'claude_busy', billed: false });
+test('an answer that breaks off halfway counts as a busy Claude, and is not paid for twice', async (t) => {
+  const overloaded = { error: { type: 'overloaded_error', message: 'Overloaded' } };
+  for (const ending of [{ ending: 'dropped' }, overloaded]) {
+    claude.requests.length = 0;
+    await fails(t, () => summarize(answerWith(half, ending)), { code: 'claude_busy' });
+    assert.equal(claude.requests.length, 1);
+  }
 });
 
 test('an answer stopped by a content filter counts as declined', async (t) => {
@@ -113,18 +112,17 @@ test('an answer stopped by a content filter counts as declined', async (t) => {
   assert.deepEqual(await fails(t, () => summarize({ status: 400, body: { type: 'error', error } }), { code: 'claude_declined' }), []);
 });
 
-test('a refusal is explained, and says when it cost money', async (t) => {
+test('a refusal is explained and final', async (t) => {
   const refusal = (category, text) => ({
     content: text ? [{ type: 'text', text }] : [],
     stop_reason: 'refusal',
     stop_details: { type: 'refusal', category, explanation: null },
   });
-  for (const [reply, billed] of [
-    ['declined', false], [refusal('cyber'), false], [refusal(null), false], [refusal('bio'), true], [refusal('cyber', half), true],
-  ]) {
-    await fails(t, () => summarize(reply), { code: 'claude_declined', billed });
+  for (const reply of ['declined', refusal('cyber'), refusal(null), refusal('cyber', half)]) {
+    claude.requests.length = 0;
+    await fails(t, () => summarize(reply), { code: 'claude_declined' });
+    assert.equal(claude.requests.length, 1);
   }
-  assert.equal(claude.requests.length, 5, 'a refusal is final');
 });
 
 test('when another model takes over halfway, both halves make one answer', async () => {
@@ -155,7 +153,7 @@ test('a text that is too long for the model says how much fits', async (t) => {
   claude.setReplies(['error-too-long']);
   const text = 'x'.repeat(3_300_000);
   await fails(t, () => writeSummary({ title: null, text }), {
-    code: 'too_long', billed: false, values: { length: 3_300_000, limit: 2_999_000 },
+    code: 'too_long', values: { length: 3_300_000, most: 2_999_000 },
   });
 });
 
@@ -163,10 +161,10 @@ test('without a usable key, nothing is sent', async (t) => {
   for (const key of [undefined, '', '  ']) {
     if (key === undefined) delete process.env.ANTHROPIC_API_KEY;
     else process.env.ANTHROPIC_API_KEY = key;
-    assert.deepEqual(await fails(t, () => writeSummary(source), { code: 'not_set_up', billed: false }), []);
+    assert.deepEqual(await fails(t, () => writeSummary(source), { code: 'not_set_up' }), []);
   }
   process.env.ANTHROPIC_API_KEY = 'sk-half…a-key';
-  const [line] = await fails(t, () => writeSummary(source), { code: 'owner_fix', billed: false });
+  const [line] = await fails(t, () => writeSummary(source), { code: 'owner_fix' });
   assert.match(line, /ANTHROPIC_API_KEY/);
   assert.doesNotMatch(line, /sk-half/);
   assert.equal(claude.requests.length, 0);
@@ -196,7 +194,7 @@ test('stopping halfway ends the request at once and lets the abort error through
   await until(() => claude.requests.length === 1);
   await wait(30);
   stop.abort();
-  await assert.rejects(work, { name: 'APIUserAbortError', billed: true });
+  await assert.rejects(work, { name: 'APIUserAbortError' });
   await until(() => claude.requests[0].hungUp);
   assert.deepEqual(stages, ['writing']);
   assert.equal(claude.requests.length, 1);
@@ -209,7 +207,7 @@ test('stopping during the second try does not bring back the first answer', asyn
   work.catch(() => {});
   await until(() => claude.requests.length === 2);
   stop.abort();
-  await assert.rejects(work, { name: 'APIUserAbortError', billed: true });
+  await assert.rejects(work, { name: 'APIUserAbortError' });
 });
 
 test('when time runs out during the second try, the near miss from the first is shown', async () => {
@@ -224,6 +222,6 @@ test('when time runs out during the second try, the near miss from the first is 
 });
 
 test('stopping before the start costs nothing', async () => {
-  await assert.rejects(writeSummary(source, { signal: AbortSignal.abort() }), { name: 'APIUserAbortError', billed: false });
+  await assert.rejects(writeSummary(source, { signal: AbortSignal.abort() }), { name: 'APIUserAbortError' });
   assert.equal(claude.requests.length, 0);
 });

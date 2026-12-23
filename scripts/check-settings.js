@@ -24,8 +24,6 @@ const RULES = {
   scrollHint: text,
   'summarizer.claudeModel': model('claude-'),
   'summarizer.effort': oneOf('low', 'medium', 'high'),
-  'summarizer.perVisitorPerDay': number(1, 10000, true),
-  'summarizer.everyonePerDay': number(1, 1000000, true),
   'summarizer.longestText': number(1000, 2000000, true),
   'summarizer.readerName': (value) => /^[\x20-\x7e]+$/.test(value) || 'needs plain English letters, numbers and signs',
   'colors.text': color,
@@ -40,16 +38,15 @@ const RULES = {
   'motion.starPush': number(0, 5),
 };
 
-// Every word the site shows, and the blanks it fills in, such as {limit}.
+// Every word the site shows, and the blanks it fills in, such as {length}.
 const WORDS = [
   'heading', 'intro', 'placeholder', 'boxLabel', 'button', 'pdfButton', 'pdfReady {name}', 'pdfRemove',
   'reading', 'writing', 'checking', 'stop', 'copy', 'copied', 'copyFailed', 'source', 'pastedText',
-  'another', 'usesLeft {left}', 'wrongCount {count}', 'skippedPages {count}', 'needsJavaScript',
-  'errors.empty', 'errors.too_short', 'errors.too_long {length} {limit}', 'errors.too_big', 'errors.broken_link',
+  'another', 'wrongCount {count}', 'skippedPages {count}', 'needsJavaScript',
+  'errors.empty', 'errors.too_short', 'errors.too_long {length} {most}', 'errors.too_big', 'errors.broken_link',
   'errors.private_address', 'errors.paywalled', 'errors.needs_login', 'errors.blocked', 'errors.no_text',
   'errors.wrong_type', 'errors.google_search', 'errors.scanned_pdf', 'errors.locked_pdf', 'errors.broken_pdf',
-  'errors.visitor_limit {limit}', 'errors.site_limit', 'errors.too_many_tries', 'errors.claude_busy',
-  'errors.claude_declined', 'errors.claude_failed', 'errors.out_of_budget', 'errors.not_set_up', 'errors.owner_fix',
+  'errors.claude_busy', 'errors.claude_declined', 'errors.claude_failed', 'errors.out_of_budget', 'errors.not_set_up', 'errors.owner_fix',
   'errors.timeout', 'errors.offline', 'errors.unknown',
 ];
 for (const word of WORDS) {
