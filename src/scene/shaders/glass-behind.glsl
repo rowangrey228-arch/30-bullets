@@ -17,7 +17,7 @@ uniform sampler2D cloudsInFront;
 
 void main() {
   vec2 screen = (uv * 2.0 - 1.0) * lens, pixel = vec2(dFdx(uv.x), dFdy(uv.y));
-  vec3 light = withMoon(skyAt(normalize(look * vec3(screen, 1.0))), screen);
+  vec3 light = withMoon(skyAt(normalize(look * vec3(screen, 1.0))), screen, 0.0);
   vec3 glare = moonGlare(screen) * textureLod(clouds, moonAt / lens * 0.5 + 0.5, 0.0).a;
   color = vec4(0.0);
   for (int i = 0; i < 4; i++) {

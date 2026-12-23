@@ -35,8 +35,9 @@ void main() {
   vec3 ray = normalize(look * screen);
   opened = openAt(ray, open);
   light = skyAt(ray);
-  // The moon and the stars around it are gone before space opens.
-  if (day > 0.0) light = mix(light, withMoon(light + nightStars(ray), screen.xy), day);
+  // On the way down the moon fades behind mist. It and the stars around it are gone before space opens.
+  float mist = 1.0 - smoothstep(0.0, 0.75, day);
+  if (day > 0.0) light = mix(light, withMoon(light + nightStars(ray), screen.xy, mist), day);
 #endif
   if (opened > 0.0) light = mix(light, space(normalize(lookSpace * screen)), opened);
 #ifdef SKY

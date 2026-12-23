@@ -13,14 +13,16 @@ vec2 onMoon(vec2 at) {
   return vec2(0.866 * away.x - 0.5 * away.y, 0.5 * away.x + 0.866 * away.y);
 }
 
-vec3 withMoon(vec3 behind, vec2 at) {
+// `mist` is how much thin cloud hides it: at 0 none, and the closer to 1, the more only a soft light is left of it.
+vec3 withMoon(vec3 behind, vec2 at, float mist) {
   vec2 spot = onMoon(at) * MOON_FILL * 0.5;
-  vec2 across = dFdx(spot), down = dFdy(spot);
+  vec2 across = dFdx(spot) * (1.0 + 90.0 * mist), down = dFdy(spot) * (1.0 + 90.0 * mist);
   if (dot(spot, spot) > 0.249) return behind;
   vec4 moon = textureGrad(moonPicture, spot + 0.5, across, down);
   vec3 light = moon.rgb * moon.rgb * 3.0;
   // Just above the horizon the air is thicker: it takes some of the light away, and most of the blue.
   light *= mix(vec3(0.86, 0.80, 0.70), vec3(1.0), smoothstep(-1.0, 0.1, (at.y - moonAt.y) / moonRadius));
+  light *= 1.0 - smoothstep(0.999 - 0.9 * mist, 1.0, 2.0 * length(spot));
   // The air shines in front of it too, so its dark side looks like the sky around it.
   return behind + light;
 }

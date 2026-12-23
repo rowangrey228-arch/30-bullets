@@ -90,11 +90,10 @@ export async function startScene(canvas, { level, titleStyle }) {
   let withSky = null;
   if (titleStyle) {
     title = new Title(titleStyle);
-    const { shapes, map } = await makeNoise(renderer, 128);
+    const { shapes } = await makeNoise(renderer, 128);
     Object.assign(shared, {
       drift: value(new Vector2()),
       ...await makeSky(renderer),
-      map: value(map),
       sun: value(new Vector3(0, 1, 0)),   // where the light comes from: the moon
       moonPlace: value(new Vector4()),    // the direction to its middle, and its radius at distance 1
       moonAt: value(new Vector2()),       // its middle on the screen, counted like `lens`
