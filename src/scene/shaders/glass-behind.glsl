@@ -1,6 +1,7 @@
 // What is behind the glass: the sky, and the clouds further away than the title.
-// Alpha says how much of it the nearer clouds leave in view. The color is already
-// multiplied by it, so that nearer clouds don't smear into the blurred copies.
+// Alpha says how much of it the nearer clouds leave in view, and the color is already
+// multiplied by it, so that nearer clouds don't smear into the blurred copies. Only where
+// they hide everything do they show themselves: a drop or an edge may reflect them.
 precision highp float;
 
 in vec2 uv;
@@ -21,6 +22,7 @@ void main() {
     vec2 at = uv + (vec2(i & 1, i >> 1) - 0.5) * 0.5 / pixels;
     vec4 cloud = textureLod(clouds, at, 0.0);
     vec4 near = textureLod(cloudsInFront, at, 0.0);
-    color += vec4(max(light * cloud.a + cloud.rgb - near.rgb, 0.0), near.a) * 0.25;
+    vec3 all = light * cloud.a + cloud.rgb;
+    color += vec4(max(all - near.rgb, 0.0) + all * 0.03, near.a + 0.03) * 0.25;
   }
 }

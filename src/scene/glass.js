@@ -48,6 +48,7 @@ export class Glass {
       glassShade: { value: this.shade.texture },
       glassFine: { value: 1 },
       glassWet: { value: null },
+      glassGrain: { value: 0 },
     };
     const all = { ...shared, ...this.uniforms };
     this.pixels = { value: new Vector2(1, 1) };
@@ -107,7 +108,7 @@ export class Glass {
   /** After the title has found its size. Width and height in pixels of the page, ratio = screen pixels for each. */
   setSize(width, height, ratio) {
     const { lens, eye, letters, titleAt, titleSize, titleLetter } = this.shared;
-    const { glassAt, glassHalf, glassFine } = this.uniforms;
+    const { glassAt, glassHalf, glassFine, glassGrain } = this.uniforms;
     const box = boxAround(letters.value, titleSize.value);
 
     // On a narrow screen the panel would reach past the sides, so it gets less room there.
@@ -128,7 +129,11 @@ export class Glass {
     glassFine.value = Math.min(letter * Math.max(ratio, 2), Math.sqrt(MOST_WATER / (x * y * 4)));
     this.water.setSize(Math.round(x * 2 * glassFine.value), Math.round(y * 2 * glassFine.value));
     this.shade.setSize(Math.round((x * 2) / SHADE), Math.round((y * 2) / SHADE));
-    this.wet(condense({ width: x * 2, height: y * 2, grain: Math.sqrt(letter / 220) / letter, random: repeatable(7) }));
+    const grain = Math.sqrt(letter / 220) / letter;
+    glassGrain.value = grain;
+    this.wet(condense({
+      width: x * 2, height: y * 2, grain, random: repeatable(7), hidden: (across, up) => box.letterAt(across + box.x, up + box.y),
+    }));
     this.stale = true;
   }
 
@@ -164,13 +169,15 @@ export class Glass {
   }
 }
 
+const HALF = 0x3800;           // one half, the way the picture of the letters stores it
+
 /** Where the letters really are inside their picture: the middle and the size. */
 function boxAround({ image }, size) {
   const { data, width, height } = image;
   let [left, right, low, high] = [width, 0, height, 0];
   for (let y = 0; y < height; y += 1) {
     for (let x = 0; x < width; x += 1) {
-      if (data[(y * width + x) * 2] < 0x3800) continue;     // less than one half
+      if (data[(y * width + x) * 2] < HALF) continue;
       if (x < left) left = x;
       if (x > right) right = x;
       if (y < low) low = y;
@@ -183,6 +190,12 @@ function boxAround({ image }, size) {
     y: ((low + high + 1) / 2 - height / 2) * unit,
     width: (right - left + 1) * unit,
     height: (high - low + 1) * unit,
+    /** Whether a letter covers this spot, counted from the middle of their picture. */
+    letterAt(across, up) {
+      const column = Math.round(across / unit + width / 2);
+      const row = Math.round(up / unit + height / 2);
+      return column >= 0 && column < width && row >= 0 && row < height && data[(row * width + column) * 2] >= HALF;
+    },
   };
 }
 

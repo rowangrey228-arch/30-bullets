@@ -1,11 +1,13 @@
-// The fog on the glass, drawn once. Alpha = how thick it is. Red and green = the slope of the water, 0.5 = flat.
+// The fog on the glass, drawn once. Alpha = how thick it is. Red and green = which way the
+// mist leans at every spot, 0.5 = flat: it is made of drops too small to see one by one.
 precision highp float;
 
 in vec2 uv;
 out vec4 color;
 
 uniform vec2 glassHalf;
-uniform sampler2D glassWet;     // where the glass is wetter and where drier
+uniform float glassGrain;      // about one pixel of the page, in letter heights
+uniform sampler2D glassWet;    // where the glass is wetter and where drier
 
 float random(vec2 cell) {
   vec3 p = fract(cell.xyx * vec3(0.1031, 0.1030, 0.0973));
@@ -21,9 +23,10 @@ float hills(vec2 p) {
              mix(random(i + vec2(0.0, 1.0)), random(i + vec2(1.0, 1.0)), f.x), f.y);
 }
 
+// Hills with smaller hills on them, about as often above 0 as below.
 float rough(vec2 p) {
-  float sum = 0.0, size = 0.5;
-  for (int i = 0; i < 5; i++) {
+  float sum = -0.48, size = 0.5;
+  for (int i = 0; i < 4; i++) {
     sum += size * hills(p);
     p = mat2(1.6, 1.2, -1.2, 1.6) * p + 7.3;
     size *= 0.5;
@@ -31,16 +34,26 @@ float rough(vec2 p) {
   return sum;
 }
 
+// Mist: drops too tiny to have a shape, only a bright and a dark side.
+float mist(vec2 p) {
+  return hills(p) + 0.7 * hills(p * 0.47 + 50.0);
+}
+
 void main() {
   vec2 p = (uv * 2.0 - 1.0) * glassHalf;
-  vec2 inside = glassHalf - abs(p);
-  float rim = min(inside.x, inside.y) + 0.10 * (rough(p * 2.2) - 0.5);
-  float fog = 0.12;
-  fog += 0.55 * smoothstep(0.32, 0.0, rim);
-  fog += 0.26 * smoothstep(0.3, -1.0, p.y / glassHalf.y);
-  fog += 0.42 * texture(glassWet, uv).r;
-  fog += 0.90 * (rough(p * vec2(2.3, 1.4) + 3.0) - 0.48);
-  fog += 0.55 * (rough(p * vec2(11.0, 1.6) + 11.0) - 0.48);
-  fog += 0.30 * (rough(p * 40.0) - 0.48);
-  color = vec4(0.5, 0.5, 0.0, clamp(fog, 0.03, 1.0));
+  // Fog settles first where the glass is coldest: along the edges, most of all below.
+  vec2 inside = glassHalf - abs(p) + 0.24 * rough(p * 2.1) + 0.08 * rough(p * 9.0);
+  float fog = 0.25;
+  fog += (p.x < 0.0 ? 0.42 : 0.34) * smoothstep(0.26, 0.0, inside.x);
+  fog += p.y < 0.0 ? 0.42 * smoothstep(0.34, 0.0, inside.y) : 0.28 * smoothstep(0.24, 0.0, inside.y);
+  fog += 0.34 * (texture(glassWet, uv).r - 0.4);
+  fog += 0.36 * rough(p * vec2(1.9, 1.2) + 3.0);
+  // Where water ran down earlier, long bands with ragged borders are left.
+  float ragged = 0.55 * rough(p * vec2(4.0, 1.7) + 5.0) + 0.16 * rough(p * vec2(19.0, 11.0));
+  float ran = rough(vec2(p.x * 4.6 + ragged, p.y * 0.5) + 11.0) + 0.05 * rough(p * 2.6 + 40.0);
+  fog += 0.13 * smoothstep(-0.05, 0.05, ran) - 0.06;
+  fog = clamp(fog, 0.02, 1.0);
+  vec2 at = p / (glassGrain * 1.15);
+  vec2 lean = vec2(mist(at) - mist(at + vec2(0.6, 0.0)), mist(at) - mist(at + vec2(0.0, 0.6)));
+  color = vec4(clamp(lean, -1.0, 1.0) * 0.5 + 0.5, 0.0, fog);
 }

@@ -1,8 +1,9 @@
 // Where water sits on the glass: drops of all sizes and a few drips. Plain numbers,
 // so that it needs no 3D library. Lengths count in letter heights, from the middle of the panel.
 
-const BIGGEST = 6;          // radius of the biggest and the smallest drops, in grains
-const SMALLEST = 0.8;
+const BIGGEST = 5.2;        // radius of the biggest and the smallest drops, in grains
+const SMALLEST = 0.85;
+const USUAL = 3.0;          // drops larger than this are rare
 const DRIPS = 5;
 const PATCHES = 48;         // how finely it is worked out where the glass is wetter and where drier
 
@@ -11,38 +12,39 @@ export const NUMBERS = 8;
 
 /**
  * Lets water condense on a panel. `grain` is the measure for all sizes, about one pixel of the page.
+ * `hidden(x, y)` says whether something stands in front of a spot. Drips run where one can see them.
  *
  * `spots` holds eight numbers for every spot, in the order in which they are drawn. First the places
  * where a drop has wiped the fog away: `wipes` says how much of it. Then the drops, with `wipes` at 0,
  * and their form: how long they are, the angle they lie at, how pointed they are at the top, how much they sag.
  * `patches` says from 0 to 255 how wet the glass is, as a small picture with `columns` and `rows`.
  */
-export function condense({ width, height, grain, random }) {
+export function condense({ width, height, grain, random, hidden = () => false }) {
   const wiped = [];
   const drops = [];
   const taken = new Taken(width, height, grain * 6);
   const patches = wetAndDry(width, height, random);
 
-  runDown({ width, height, grain, random, wiped, drops, taken });
+  runDown({ width, height, grain, random, hidden, wiped, drops, taken });
 
   for (let size = BIGGEST; size > SMALLEST; size *= 0.88) {
     // Many small drops, few big ones. Small ones gather where the glass is wet, big ones have dried up their surroundings.
-    const tries = ((width * height) / grain ** 2) * 0.075 * size ** -3.1;
-    const heavy = Math.min(size / BIGGEST, 1);
-    const room = 1.12 + 0.3 * Math.min(size / 5, 1);
+    const tries = ((width * height) / grain ** 2) * 0.013 * size ** -2.1 * Math.exp(-((size / USUAL) ** 2));
+    const heavy = size / BIGGEST;
+    const room = 1.12 + 0.3 * heavy;
     for (let i = 0; i < tries; i += 1) {
       const across = random();
       const up = random();
       const wet = patches.at(across, up);
-      if (random() > (size < 2.2 ? wet : 0.95 - 0.8 * wet)) continue;
+      if (random() > (size < 1.9 ? wet : 0.95 - 0.8 * wet)) continue;
       const x = (across - 0.5) * width;
       const y = (up - 0.5) * height;
       const radius = size * grain * (0.88 + 0.12 * random());
       if (!taken.free(x, y, radius)) continue;
       taken.add(x, y, radius * room);
       const angle = random() < 0.5 ? Math.PI / 2 + random() - 0.5 : random() * Math.PI;
-      drops.push(x, y, radius, 0, (0.05 + 0.22 * heavy) * random(), angle, (random() - 0.35) * 0.16 * heavy, 0.10 + 0.30 * heavy);
-      if (size > 1.7) wiped.push(x - radius * 0.18, y - radius * 0.14, radius * (room + 0.32), 0.75, 0, 0, 0, 0);
+      drops.push(x, y, radius, 0, (0.04 + 0.24 * heavy) * random(), angle, (random() - 0.3) * 0.18 * heavy, 0.08 + 0.32 * heavy);
+      if (size > 1.4) wiped.push(x - radius * 0.2, y - radius * 0.16, radius * (room + 0.4), 0.8, 0, 0, 0, 0);
     }
   }
 
@@ -52,30 +54,61 @@ export function condense({ width, height, grain, random }) {
   return { spots, patches };
 }
 
-/** Some drops grew too heavy and ran down. Behind them they left a clear trail with a few small drops in it. */
-function runDown({ width, height, grain, random, wiped, drops, taken }) {
+/** Some drops grew too heavy and ran down. Behind them they left a clear trail with ragged borders and a few small drops in it. */
+function runDown({ width, height, grain, random, hidden, wiped, drops, taken }) {
   for (let i = 0; i < DRIPS; i += 1) {
-    // One in every stretch of the panel, so that they don't stand together.
-    const start = ((i + 0.15 + 0.7 * random()) / DRIPS - 0.5) * width * 0.97;
-    const top = height * (0.47 - 0.45 * random());
-    const bottom = Math.max(top - height * (0.35 + 0.5 * random()), -height * (0.40 + 0.06 * random()));
-    const thick = grain * (2.4 + 1.6 * random());
-    const clear = 0.7 + 0.25 * random();
-    const waves = [0.16, 0.045].map((length) => ({ length: length * (0.7 + 0.6 * random()), swing: length * 0.09 * random(), turn: random() * 6.28 }));
+    // One in every stretch of the panel, where the least of it is covered.
+    const seen = (x) => Array.from({ length: 24 }, (_, step) => hidden(x, height * (0.45 - 0.9 * (step / 23)))).filter((covered) => !covered).length;
+    const start = Array.from({ length: 6 }, () => ((i + 0.06 + 0.88 * random()) / DRIPS - 0.5) * width * 0.97)
+      .reduce((best, x) => (seen(x) > seen(best) ? x : best));
+    const top = height * (0.49 - 0.5 * random() ** 1.5);
+    const bottom = Math.max(top - height * (0.4 + 0.5 * random()), -height * (0.36 + 0.10 * random()));
+    const thick = grain * (2.4 + 1.8 * random());
+    const clear = 0.6 + 0.35 * random();
+    // It sways by about its own width, on every ten to twenty widths of its way.
+    const waves = [[2.2 + 2.4 * random(), 0.4 + 0.8 * random()], [0.8 + 0.5 * random(), 0.12 + 0.12 * random()]]
+      .map(([length, swing]) => ({ length: length * thick * 2, swing: swing * thick, turn: random() * 6.28 }));
     const across = (y) => waves.reduce((x, { length, swing, turn }) => x + swing * Math.sin(y / length + turn), start);
+    wipe({ across, top, bottom, thick, clear });
 
-    for (let y = top; y > bottom; y -= thick * 0.25) {
-      const begun = Math.min((top - y) / (height * 0.10), 1);
-      const radius = thick * (0.70 + 0.30 * begun + 0.16 * (random() - 0.5));
-      wiped.push(across(y), y, radius, clear * begun, 0, 0, 0, 0);
-      taken.add(across(y), y, radius);
+    // Now and then a second one runs into it.
+    if (i % 3 === 1) {
+      const beside = thick * (random() < 0.5 ? -1 : 1) * (4 + 4 * random());
+      const join = top - (top - bottom) * (0.35 + 0.25 * random());
+      const from = join + height * (0.18 + 0.2 * random());
+      wipe({
+        across: (y) => across(y) + beside * Math.min(Math.max((y - join) / (height * 0.16), 0), 1) ** 0.7,
+        top: Math.min(from, height * 0.49), bottom: join, thick: thick * 0.75, clear: clear * 0.8,
+      });
     }
-    for (let y = top - thick * 2; y > bottom + thick * 4; y -= thick * (1.5 + 9 * random() ** 2)) {
-      const radius = thick * (0.18 + 0.42 * random() ** 2);
-      drops.push(across(y) + (random() - 0.5) * thick * 0.7, y, radius, 0, 0.05 + 0.2 * random(), Math.PI / 2, 0.04, 0.25);
+
+    for (let y = top - thick * 3; y > bottom + thick * 5; y -= thick * (1.5 + 8 * random() ** 2)) {
+      const radius = Math.max(thick * (0.16 + 0.34 * random() ** 2), grain * 0.8);
+      drops.push(across(y) + (random() - 0.5) * thick, y, radius, 0, 0.05 + 0.2 * random(), Math.PI / 2, 0.04, 0.25);
     }
-    drops.push(across(bottom), bottom, thick * 1.35, 0, 0.17, Math.PI / 2, 0.08, 0.42);
-    taken.add(across(bottom), bottom, thick * 1.7);
+    const last = Math.min(thick * 1.3, grain * BIGGEST);
+    drops.push(across(bottom), bottom, last, 0, 0.18, Math.PI / 2, 0.09, 0.42);
+    taken.add(across(bottom), bottom, last * 1.3);
+  }
+
+  function wipe({ across, top, bottom, thick, clear }) {
+    const turn = random() * 6.28;
+    for (let y = top; y > bottom; y -= thick * 0.3) {
+      const way = (top - y) / (top - bottom);
+      const broad = 1 + 0.28 * Math.sin(y / (thick * 4.1) + turn) + 0.2 * Math.sin(y / (thick * 1.7) + turn * 3);
+      const radius = thick * (1.1 - 0.3 * way) * broad * (0.8 + 0.4 * random());
+      const x = across(y) + (random() - 0.5) * thick * 0.45;
+      wiped.push(x, y, radius, clear * Math.min((top - y) / (height * 0.08) + 0.1, 1), 0, 0, 0, 0);
+      taken.add(x, y, radius);
+      // Along its borders the mist has gathered into slightly larger drops.
+      const side = random() < 0.5 ? -1 : 1;
+      const small = grain * (0.8 + 0.8 * random() ** 2);
+      const beside = x + side * (radius * 0.85 + small * (0.8 + random()));
+      if (taken.free(beside, y, small)) {
+        drops.push(beside, y, small, 0, 0.1 * random(), Math.PI / 2, 0, 0.15);
+        taken.add(beside, y, small * 1.15);
+      }
+    }
   }
 }
 
