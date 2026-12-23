@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { findGoogleFile, nameOfFile } from '../../server/reader/google-files.js';
 import { isGoogleNews, unwrapGoogle } from '../../server/reader/google-links.js';
+import { plainAddress } from '../../server/reader/plain-address.js';
 
 const unwrap = (link) => unwrapGoogle(new URL(link)).href;
 
@@ -28,6 +29,14 @@ test('dashes in a translated address are told apart from dots', () => {
   assert.equal(unwrap('https://my--shop-co-uk.translate.goog/a?_x_tr_sl=auto'), 'https://my-shop.co.uk/a');
   assert.equal(unwrap('https://en-m-wikipedia-org.translate.goog/wiki/Bee'), 'https://en.m.wikipedia.org/wiki/Bee');
   assert.equal(unwrap('https://example-com.translate.goog/a?_x_tr_sch=http'), 'http://example.com/a');
+});
+
+test('thousands of labels on an address do not hold up the server', () => {
+  const labels = (start) => Array.from({ length: 20_000 }, (_, number) => `${start}${number}=x`).join('&');
+  const begin = performance.now();
+  assert.equal(plainAddress(`https://example.com/bees?a=1&${labels('utm_')}&b=2#top`), 'https://example.com/bees?a=1&b=2');
+  assert.equal(unwrap(`https://example-com.translate.goog/bees?a=1&${labels('_x_tr_')}&b=2`), 'https://example.com/bees?a=1&b=2');
+  assert.ok(performance.now() - begin < 1000, `took ${performance.now() - begin} ms`);
 });
 
 test('search results are refused, and so is the front page of Google News', () => {

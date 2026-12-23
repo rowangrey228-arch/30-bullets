@@ -34,6 +34,23 @@ test('a film title keeps its exclamation mark, a sentence loses it', () => {
   assert.equal(linkIn('https://example.com/bees!'), 'https://example.com/bees');
 });
 
+test('a title in an encyclopedia keeps the sign it ends with, because another page can have the name without it', () => {
+  // "君の名は。" is a film of 2016, "君の名は" a radio play of 1952.
+  for (const address of [
+    'https://ja.wikipedia.org/wiki/君の名は。',
+    'https://zh.wikipedia.org/wiki/請問您今天要來點兔子嗎？',
+    'https://zh.wikipedia.org/wiki/《求是》',
+    'https://es.wikipedia.org/wiki/Washington_D._C.',
+    'https://en.wikipedia.org/wiki/Washington,_D.C.',
+  ]) assert.equal(linkIn(address), new URL(address).href, address);
+  for (const [input, link] of [
+    ['https://en.wikipedia.org/wiki/Vitamin_C.', 'https://en.wikipedia.org/wiki/Vitamin_C'],
+    ['https://zh.wikipedia.org/wiki/%E8%9C%9C%E8%9C%82。', 'https://zh.wikipedia.org/wiki/%E8%9C%9C%E8%9C%82'],
+    ['蜜蜂：https://zh.wikipedia.org/wiki/蜜蜂。', new URL('https://zh.wikipedia.org/wiki/蜜蜂').href],
+    ['https://example.com/bees。', 'https://example.com/bees'],
+  ]) assert.equal(linkIn(input), link, input);
+});
+
 test('a bracket at the end stays when it belongs to the address', () => {
   assert.equal(linkIn('https://en.wikipedia.org/wiki/Bee_(disambiguation)'), 'https://en.wikipedia.org/wiki/Bee_(disambiguation)');
   assert.equal(linkIn('A page about bees (https://en.wikipedia.org/wiki/Bee)'), 'https://en.wikipedia.org/wiki/Bee');
@@ -58,6 +75,16 @@ test('a text stays a text, even with links or names of sites in it', () => {
     'Amazon.com opened in 1994 and sold books.',
     'The function a.b(c) returns e.g. a list, i.e. an array.',
   ]) assert.equal(linkIn(input), null, input);
+});
+
+test('a strange text does not hold up the server', () => {
+  for (const input of [
+    `((${')'.repeat(300_000)}`, `((${')'.repeat(19_000)}`, `//${'蜂.'.repeat(9_000)} x`, `x${'/wiki/'.repeat(50_000)}`,
+  ]) {
+    const start = performance.now();
+    assert.equal(linkIn(input), null);
+    assert.ok(performance.now() - start < 1000, `took ${performance.now() - start} ms: ${input.slice(0, 20)}`);
+  }
 });
 
 test('nothing, or links without words around them, asks for something to read', () => {

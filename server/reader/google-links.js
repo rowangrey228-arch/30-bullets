@@ -1,4 +1,5 @@
 import { SiteError } from '../errors.js';
+import { withoutLabels } from './plain-address.js';
 
 const GOOGLE = /^(?:([a-z\d-]+)\.)?google\.(?:[a-z]{2,3}|com?\.[a-z]{2})$/;
 const SEARCH_PAGES = /^\/(?:search|webhp|imghp|images|videohp|shopping)?\/?$/;
@@ -67,11 +68,10 @@ function fromTranslated(url) {
   const name = url.hostname.replace(/\.translate\.goog$/, '');
   // A real dash is doubled, so set those aside while the single ones turn into dots.
   const host = name.replaceAll('--', '\n').replaceAll('-', '.').replaceAll('\n', '-');
-  const page = new URL(url);
-  const scheme = page.searchParams.get('_x_tr_sch') === 'http' ? 'http' : 'https';
-  const start = page.searchParams.get('_x_tr_hp') ?? '';
-  for (const key of [...page.searchParams.keys()]) if (key.startsWith('_x_tr_')) page.searchParams.delete(key);
-  return URL.parse(`${scheme}://${start}${host}${page.pathname}${page.search}`);
+  const scheme = url.searchParams.get('_x_tr_sch') === 'http' ? 'http' : 'https';
+  const start = url.searchParams.get('_x_tr_hp') ?? '';
+  const { pathname, search } = withoutLabels(url, (label) => label.startsWith('_x_tr_'));
+  return URL.parse(`${scheme}://${start}${host}${pathname}${search}`);
 }
 
 /** One story at Google News, whose real address has to be asked for. */
