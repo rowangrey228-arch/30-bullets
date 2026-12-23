@@ -209,6 +209,21 @@ test('a site that never answers is given up after 20 seconds', async () => {
   await reading;
 });
 
+test('all the pages behind one link together get 45 seconds', { timeout: 10_000 }, async () => {
+  const web = fakeWeb({ 'https://example.com/bees': { status: 302, headers: { location: '/slow' } } });
+  const { dispatch } = web.dispatcher;
+  const clock = new AbortController();
+  const timeout = mock.method(AbortSignal, 'timeout', () => clock.signal);
+  mock.timers.enable({ apis: ['setTimeout'] }); // The 20 seconds for a single answer never pass here.
+  mock.method(web.dispatcher, 'dispatch', function hang(options, handler) {
+    if (options.path !== '/slow') return dispatch.call(this, options, handler);
+    setImmediate(() => clock.abort());
+    return true;
+  });
+  await assert.rejects(readSource('https://example.com/bees', { dispatcher: web.dispatcher }), { code: 'timeout' });
+  assert.deepEqual(timeout.mock.calls.map((call) => call.arguments), [[45_000]], 'one clock for both pages');
+});
+
 test('when the visitor leaves, the reading stops with their reason', async () => {
   const web = fakeWeb({});
   mock.method(web.dispatcher, 'dispatch', () => true);
