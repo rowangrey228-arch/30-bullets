@@ -37,6 +37,7 @@ readSource(input, {
   title,        // string or null
   text,         // plain text, never shortened
   url,          // the real page after all redirects, or null for pasted text
+  skippedPages, // for PDFs: how many pages had no text to read, otherwise 0
 }>
 ```
 
@@ -56,12 +57,12 @@ writeSummary({ title, text }, {
 }>
 ```
 
-**`POST /api/summarize`** takes `{ "input": string, "fileName"?: string }`. With `fileName`, `input` is the text of a PDF the visitor chose, already read in their browser. The answer is one JSON object per line:
+**`POST /api/summarize`** takes `{ "input": string, "file"?: { "name", "title", "skippedPages" } }`. With `file`, `input` is the text of a PDF the visitor chose, already read in their browser, and is never treated as a link. The answer is one JSON object per line:
 
 ```
 {"type":"stage","stage":"reading"}      also "watching", "writing", "checking"
 {"type":"ping"}                         keeps slow connections open
-{"type":"result","title":…,"bullets":[…],"note":…,"complete":true,"source":{"kind":…,"url":…},"left":9}
+{"type":"result","title":…,"bullets":[…],"note":…,"complete":true,"skippedPages":0,"source":{"kind":…,"url":…,"name":…},"left":9}
 {"type":"error","code":…,"message":…,"pasteInstead":true}
 ```
 

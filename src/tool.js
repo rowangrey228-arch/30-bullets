@@ -1,0 +1,166 @@
+// The box, the bullets and everything between them. This file knows nothing
+// about the 3D background. It only announces what it is doing, so that the
+// background can react: window gets a "tool" event with the state "idle",
+// "working" or "done".
+import settings from '../settings.js';
+import { askForSummary, Problem } from './ask.js';
+import { fill } from './words.js';
+
+const { words } = settings;
+const find = (id) => document.getElementById(id);
+
+export function startTool() {
+  const form = find('ask');
+  const box = find('input');
+  const go = find('go');
+  const picker = find('pdf');
+  let chosenPdf = null;
+  let working = null;
+  let shown = null;
+
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    if (working) working.abort();
+    else summarize();
+  });
+
+  box.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter' || event.isComposing) return;
+    // In a text, Enter starts a new line. With a link in the box, it means go.
+    const isLink = /^\s*(https?:\/\/)?[^\s.]+\.\S+\s*$/i.test(box.value);
+    if (event.ctrlKey || event.metaKey || (isLink && !event.shiftKey)) {
+      event.preventDefault();
+      form.requestSubmit();
+    }
+  });
+
+  picker.addEventListener('change', () => choosePdf(picker.files[0]));
+  find('remove-pdf').addEventListener('click', () => {
+    choosePdf(null);
+    box.focus();
+  });
+  form.addEventListener('dragover', (event) => event.preventDefault());
+  form.addEventListener('drop', (event) => {
+    const [file] = event.dataTransfer.files;
+    if (!file || working) return;
+    event.preventDefault();
+    choosePdf(file);
+  });
+
+  find('copy').addEventListener('click', copy);
+  find('again').addEventListener('click', () => {
+    setState('idle');
+    find('summary').hidden = true;
+    box.value = '';
+    choosePdf(null);
+    find('tool').scrollIntoView();
+    box.focus({ preventScroll: true });
+  });
+
+  function choosePdf(file) {
+    chosenPdf = file ?? null;
+    if (!file) picker.value = '';
+    box.hidden = Boolean(file);
+    find('pick').hidden = Boolean(file);
+    find('chosen').hidden = !file;
+    find('chosen-name').textContent = file ? fill(words.pdfReady, { name: file.name }) : '';
+    showProblem('');
+  }
+
+  async function summarize() {
+    working = new AbortController();
+    setState('working');
+    showProblem('');
+    showStage('reading');
+    go.textContent = words.stop;
+    try {
+      const request = chosenPdf ? await readPdfFile(chosenPdf) : { input: box.value };
+      const result = await askForSummary(request, { signal: working.signal, onStage: showStage });
+      show(result);
+      setState('done');
+    } catch (error) {
+      setState('idle');
+      if (error.name !== 'AbortError') {
+        if (!(error instanceof Problem)) console.error(error);
+        showProblem(error instanceof Problem ? error.message : words.errors.unknown);
+        // Select what's in the box, so pasting the text replaces the link.
+        if (error.pasteInstead) {
+          choosePdf(null);
+          showProblem(error.message);
+          box.focus();
+          box.select();
+        }
+      }
+    } finally {
+      working = null;
+      showStage(null);
+      go.textContent = words.button;
+    }
+  }
+
+  function show(result) {
+    shown = result;
+    find('summary-title').textContent = result.title;
+    find('bullets').replaceChildren(...result.bullets.map((bullet) => {
+      const item = document.createElement('li');
+      item.textContent = bullet;
+      return item;
+    }));
+
+    const notes = [
+      result.note,
+      !result.complete && fill(words.wrongCount, { count: result.bullets.length }),
+      result.skippedPages > 0 && fill(words.skippedPages, { count: result.skippedPages }),
+    ].filter(Boolean);
+    find('note').hidden = notes.length === 0;
+    find('note').textContent = notes.join(' ');
+
+    find('source').replaceChildren(sourceLabel(result.source));
+    find('left').textContent = fill(words.usesLeft, { left: result.left });
+    find('copy').textContent = words.copy;
+    find('summary').hidden = false;
+    find('summary-title').focus({ preventScroll: true });
+    find('summary').scrollIntoView({ block: 'start' });
+  }
+
+  async function copy() {
+    const { title, bullets, note, source } = shown;
+    const parts = [title, bullets.map((bullet) => `- ${bullet}`).join('\n'), note, source.url];
+    try {
+      await navigator.clipboard.writeText(parts.filter(Boolean).join('\n\n'));
+      find('copy').textContent = words.copied;
+      setTimeout(() => { find('copy').textContent = words.copy; }, 2000);
+    } catch {
+      find('copy').textContent = words.copyFailed;
+    }
+  }
+}
+
+function sourceLabel({ url, name }) {
+  if (!url) return document.createTextNode(name ?? words.pastedText);
+  const link = document.createElement('a');
+  link.href = url;
+  link.target = '_blank';
+  link.rel = 'noopener noreferrer';
+  link.textContent = new URL(url).hostname.replace(/^www\./, '');
+  return link;
+}
+
+async function readPdfFile(file) {
+  const { readPdfFile: read } = await import('./pdf.js');
+  const { title, text, skippedPages } = await read(file);
+  return { input: text, file: { name: file.name, title, skippedPages } };
+}
+
+function setState(state) {
+  document.documentElement.dataset.tool = state;
+  window.dispatchEvent(new CustomEvent('tool', { detail: { state } }));
+}
+
+function showStage(stage) {
+  find('status').textContent = stage ? words[stage] : '';
+}
+
+function showProblem(message) {
+  find('problem').textContent = message;
+}

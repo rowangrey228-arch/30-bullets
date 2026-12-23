@@ -65,6 +65,10 @@ export default {
     another: 'Summarize something else',
     usesLeft: '{left} left today',
     wrongCount: 'Claude gave {count} points this time, not 30.',
+    skippedPages: 'Pages with no readable text, not included: {count}.',
+
+    // Shown only if the visitor has switched JavaScript off.
+    needsJavaScript: 'This page needs JavaScript to work. Please switch it on in your browser.',
 
     // What visitors see when something can't be done. The words in curly
     // brackets, like {limit}, are filled in by the site. Keep them as they are.
@@ -72,6 +76,7 @@ export default {
       empty: 'Paste some text or a link first.',
       too_short: 'That is too short to summarize. Paste a few sentences or a link.',
       too_long: 'That is too long: {length} characters. The limit is {limit}. Paste the part you need.',
+      too_big: 'That file is too big to read here. Paste the part you need.',
       broken_link: 'That link doesn\'t open. Check it, or paste the text instead.',
       private_address: 'That link goes to a private address, so this site won\'t open it. Paste the text instead.',
       paywalled: 'That page is behind a paywall, so only part of it can be read. If you can open it, paste the text instead.',
@@ -96,6 +101,7 @@ export default {
       claude_failed: 'The summary didn\'t come out right. Try again.',
       out_of_budget: 'This site has used up its budget for now. Please come back later.',
       not_set_up: 'This site isn\'t switched on yet. Its owner still needs to add the Claude key.',
+      owner_fix: 'This site needs a fix from its owner. Please come back later.',
       timeout: 'That took too long. Try again, or paste the text instead.',
       offline: 'You seem to be offline. Check your connection and try again.',
       unknown: 'Something went wrong. Try again.',

@@ -2,7 +2,7 @@ import settings from '../settings.js';
 
 // Problems a visitor can fix by pasting the text themselves.
 const PASTE_INSTEAD = new Set([
-  'too_long', 'broken_link', 'private_address', 'paywalled', 'needs_login', 'blocked',
+  'too_long', 'too_big', 'broken_link', 'private_address', 'paywalled', 'needs_login', 'blocked',
   'no_text', 'wrong_type', 'scanned_pdf', 'locked_pdf', 'broken_pdf', 'video_unreadable',
   'video_too_long', 'video_busy', 'video_off', 'timeout',
 ]);

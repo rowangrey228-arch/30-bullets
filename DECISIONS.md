@@ -20,7 +20,8 @@ What was decided while building this site, and why. Newest at the bottom of each
 
 - **`claude-sonnet-5-6` writes the bullets**, as `BUILD.md` asks. The name is in `settings.js`.
 - **If the second try still has the wrong number of points, the visitor sees the closest one with a line that says so.** An honest near miss is more useful than an error.
-- **If Claude's safety check declines a source, the request may be answered by another Claude model that Anthropic chooses.** This is Anthropic's own fallback setting. Without it, harmless pages about medicine or security could fail.
+- **If the second try fails for another reason, the visitor still gets the near miss from the first.**
+- **If Claude's safety check declines a source, the request may be answered by another Claude model that Anthropic chooses.** This is Anthropic's own fallback setting. Without it, harmless pages about medicine or security could fail. The second model continues where the first stopped, so what the first one wrote is kept.
 
 ## Limits and costs
 
