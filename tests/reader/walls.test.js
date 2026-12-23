@@ -35,12 +35,17 @@ test('a check for robots is recognized, whatever its number', () => {
     '<title>Bees</title><h1>Automated bot check in progress</h1><p>This should only take a few seconds. If you have issues, please do contact us, we want to learn about any problems.</p>',
     '<title>Bees</title><p>example.com needs to review the security of your connection before proceeding.</p>',
     '<title>Verifying Device</title><p>Verifying your device, please wait</p>',
+    `<title>Are you a robot?</title><p>${words(8)}</p>`,
   ];
   for (const html of checks) for (const status of [200, 403, 503]) refuses(html, 'blocked', { status });
   // Some sites answer 402 to programs that didn't buy a license, even for free articles.
   refuses('<title>Payment required</title><p>For content licensing, please contact our sales team.</p>', 'blocked', { status: 402 });
-  // An article about such checks is still an article.
-  assert.ok(read(`<article><h1>Are you a robot?</h1><p>${words(40)} The captcha asks: are you a robot? Then it says access denied.</p></article>`).text);
+  // This one explains itself at length.
+  refuses(`<title>One moment</title><main><h1>One moment</h1><p>${words(20)}</p></main><script id="anubis_challenge" type="application/json">{}</script>`, 'blocked');
+  // An article about such checks is still an article, even a short one.
+  for (const count of [40, 7]) {
+    assert.ok(read(`<article><h1>Are you a robot?</h1><p>${words(count)} The captcha asks: are you a robot? Then it says access denied.</p></article>`).text);
+  }
 });
 
 test('a login page is never taken for the page behind it', async () => {
@@ -52,8 +57,10 @@ test('a login page is never taken for the page behind it', async () => {
     'https://accounts.example.com/login?next=/private': story(8),
     'https://example.com/how-to-login': story(8),
   });
-  const onlyEmail = `<title>Log in</title><form><input type="email"></form><p>${'By continuing you agree to our terms of service and privacy policy. '.repeat(4)}</p>`;
+  const onlyEmail = `<title>Log in</title><form><input type="email"></form><p>${'By continuing you agree to our terms of service and privacy policy. '.repeat(7)}</p>`;
   refuses(onlyEmail, 'needs_login');
+  // A short article about logging in, next to a newsletter form, is not a login page.
+  assert.ok(read(`<title>Log in with a fingerprint</title><article><p>${words(8)}</p></article><form><input type="email"></form>`).text);
   await assert.rejects(readSource('https://example.com/private', { dispatcher: web.dispatcher }), { code: 'needs_login' });
   // A page about logging in that was asked for is fine.
   assert.ok(await readSource('https://example.com/how-to-login', { dispatcher: web.dispatcher }));
@@ -65,6 +72,11 @@ test('a cookie wall is never taken for the page behind it', () => {
     <p>With your consent, we and our partners may use tracking and precise location data. You can change your preferences at any time.</p></main>`;
   refuses(wall, 'blocked');
   refuses(story(8), 'blocked', { url: 'https://consent.example.com/collect?id=1', askedUrl: 'https://example.com/bees' });
+  // A policy and an article about cookies use the same words, but there the visitor asked for them.
+  const about = (title, count) => `<title>${title}</title><main><h1>${title}</h1><p>${'We store cookies only with your consent. '.repeat(count)}</p></main>`;
+  assert.ok(read(about('Privacy policy', 30), { url: 'https://example.com/privacy' }).text);
+  refuses(about('Privacy policy', 30), 'blocked');
+  for (const page of [about('Bees', 30), about('We value your privacy', 30), about('Privacy policy', 20)]) refuses(page, 'blocked', { url: 'https://example.com/privacy' });
   // A cookie notice next to an article doesn't matter.
   const { text } = read(`<div class="cookie-banner"><p>We use cookies and process personal data. You can change your consent at any time.</p></div>${story()}`);
   assert.doesNotMatch(text, /cookies/);
@@ -90,6 +102,12 @@ test('pages with nothing to read say so', () => {
 });
 
 test('a page that is gone says so, also when the site pretends that all is well', async () => {
+  for (const title of ['404', '404 Not Found', 'Error 404 (Not Found)!!1', 'HTTP 404', '404 – Article not found', 'Example | 404', 'Oops! 404 error', 'Erreur 404', 'Ошибка 404', 'Job not found']) {
+    refuses(`<title>${title}</title><article><p>${words(8)}</p></article>`, 'broken_link');
+  }
+  for (const title of ['Highway 404 closed until Monday', '404 people fined for speeding', 'Bees are back - 404 Media']) {
+    assert.ok(read(`<title>${title}</title><article><p>${words(8)}</p></article>`).text, title);
+  }
   refuses('<title>Page not found - Example</title><h1>Oops!</h1><p>The page you were looking for has flown away. Try the search or go back to our front page to find something else to read.</p>', 'broken_link');
   const web = fakeWeb({
     'https://example.com/2019/05/an-article-that-is-gone': { status: 301, headers: { location: 'https://www.example.com/' } },

@@ -15,7 +15,11 @@ const SCRIPT_NOTICE = new RegExp(`(?:${SWITCH_WORDS})[^.\\n]{0,40}javascript|jav
 // What web programs say to a browser they don't know, such as "This browser is no longer supported".
 const BROWSER_WORDS = /\b(?:your|this|supported|unsupported|different|modern|newer) browsers?\b/i;
 const TROUBLE_WORDS = /support|unable|updat|upgrad|out of date|outdated|switch|try again/i;
-const GONE_WORDS = /\b404\b|not found|no longer (?:available|exists)|doesn't exist|nicht gefunden|introuvable|no encontrada|não encontrada|non trovata|niet gevonden|見つかりません|找不到|не найдена/i;
+// The number 404 stands by itself or next to a word such as "error". "Highway 404 closed" and "404 people fined" are news.
+const GONE_WORDS = /(?:^|[^\p{L}\d\s]|\b(?:error|fehler|erreur|errore|erro|fout|http|page|oops)|ошибка|エラー|错误)\s*404\b(?!\s+(?!error|page|not |file|p[aá]gina|seite)\p{L})|not found|no longer (?:available|exists)|doesn't exist|nicht gefunden|introuvable|no encontrada|não encontrada|non trovata|niet gevonden|見つかりません|找不到|не найдена/imu;
+// Titles of privacy policies and of articles about cookies. The title of a cookie wall talks to its visitors: "We value your privacy".
+const ABOUT_COOKIES = /privacy|cookie|datenschutz|confidential|privacidad/i;
+const TALKS_TO_VISITORS = /\b(?:your?|we|our|this (?:web)?site|consent|settings|preferences|choices|wir|ihre?|votre|vos|nous)\b|einstellung|zustimm/i;
 
 // Lines such as "scan_012.jpg" and "35.3K" fill a page about a download, but say nothing.
 const IS_FILE_OR_NUMBER = /^(?:\S+\.\w{3,4}|[\d.,]+\w?)$/;
@@ -42,14 +46,18 @@ export function findWall({ text, wholePage, html, title, isOneArticle, asksPassw
 
   if (prose < 3000 && movedTo(LOGIN_ADDRESS)) return 'needs_login';
   if (prose < 3000 && movedTo(CONSENT_ADDRESS)) return 'blocked';
-  if (isNotice(text, COOKIE_WORDS, CONSENT_WORDS)) return 'blocked';
-  // Checks for robots ask for JavaScript too, so they come first.
-  if (prose < 600 && isBotCheck(html, `${title}\n${wholePage}`)) return 'blocked';
+  // Who asks for a privacy policy or an article about cookies gets it, if it is longer than most walls.
+  const isAboutCookies = prose >= 1000 && ABOUT_COOKIES.test(askedUrl.pathname) && ABOUT_COOKIES.test(title) && !TALKS_TO_VISITORS.test(title);
+  if (!isAboutCookies && isNotice(text, COOKIE_WORDS, CONSENT_WORDS)) return 'blocked';
+  // A page marked as an article needs only a few sentences to be believed.
+  const saysLittle = prose < (isOneArticle ? 300 : 600);
+  // Checks for robots ask for JavaScript too, so they come first. The one named Anubis explains itself at length.
+  if ((saysLittle || html.includes('anubis_challenge')) && isBotCheck(html, `${title}\n${wholePage}`)) return 'blocked';
   if (prose < 600 && isNotice(text, SCRIPT_NOTICE)) return 'no_text';
   if (prose < 600 && !isOneArticle && isNotice(text, BROWSER_WORDS, TROUBLE_WORDS)) return 'no_text';
   if (prose < 600 && GONE_WORDS.test(title)) return 'broken_link';
   if (prose < 300 && asksPassword) return 'needs_login';
-  if (prose < 600 && asksEmail && LOGIN_TITLE.test(title)) return 'needs_login';
+  if (saysLittle && asksEmail && LOGIN_TITLE.test(title)) return 'needs_login';
   // The last part of a long article may well be short.
   return number === 1 && hasTooLittle(text, prose) ? 'no_text' : null;
 }
