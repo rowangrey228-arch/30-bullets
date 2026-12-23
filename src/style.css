@@ -52,8 +52,6 @@
   --line: color-mix(in srgb, var(--accent) 30%, transparent);
   --bright: color-mix(in srgb, var(--accent) 45%, white);
   --glass: color-mix(in srgb, var(--background) 70%, transparent);
-  /* For words in front of the bright sky and clouds. */
-  --ink: color-mix(in srgb, var(--background) 82%, #4f86c4);
   color-scheme: dark;
   accent-color: var(--accent);
 }
@@ -106,17 +104,15 @@ h1 {
 .scroll-hint {
   font-size: 0.95rem;
   font-weight: 600;
+  /* Clouds in the moonlight drift past behind this word. */
+  text-shadow: 0 0 0.4em rgb(5 9 18 / 0.75), 0 0 1.2em rgb(5 9 18 / 0.75);
 }
 
 /* ── The journey: a fixed stage as big as the screen ────────────────────── */
 
 [data-mode="journey"], [data-mode="journey"] body { height: 100%; overflow: hidden; overscroll-behavior: none; touch-action: pinch-zoom; }
-/* The sky, until the real one is ready. */
-:is([data-mode="journey"], html:not([data-mode])) body {
-  background: linear-gradient(#2e5891, #38669f 20%, #4775ad 33%, #5c89bc 43%, #6e9ac7 50%, #8cb1d3 54%, #c2d2de 60%, #d8dce0 64%, #dcdfe3) fixed;
-  color: var(--ink);
-}
-:is([data-mode="journey"], html:not([data-mode])) .panel { color: var(--text); }
+/* The night sky over the clouds, until the real one is ready. */
+:is([data-mode="journey"], html:not([data-mode])) body { background: linear-gradient(#0b101b, #111927 30%, #1c2738 50%, #2c3a4d 60%, #1d2737 66%, #151d2b) fixed; }
 [data-mode="journey"] main { position: fixed; inset: 0; overflow: clip; }
 [data-mode="journey"] .title-card {
   --gone: 0;
@@ -137,12 +133,12 @@ h1 {
   padding-bottom: max(3.4vh, env(safe-area-inset-bottom));
   transition: opacity 1.4s ease;
 }
-/* A fine line with a darker part running down it, towards the clouds. */
+/* A fine line with a light running down it, towards the clouds. */
 [data-mode="journey"] .scroll-hint::after {
   content: "";
   width: 1px;
   height: clamp(24px, 6vh, 56px);
-  background: linear-gradient(transparent 0 35%, var(--ink) 50%, transparent 65%) 0 0 / 100% 300%, color-mix(in srgb, var(--ink) 25%, transparent);
+  background: linear-gradient(transparent 0 35%, white 50%, transparent 65%) 0 0 / 100% 300%, rgb(255 255 255 / 0.28);
   animation: fall 2.4s cubic-bezier(0.6, 0, 0.3, 1) infinite;
 }
 @keyframes fall { from { background-position: 0 100%, 0 0; } to { background-position: 0 0, 0 0; } }
@@ -361,5 +357,5 @@ html:not([data-mode]) main {
 }
 @keyframes appear { from { visibility: hidden; } }
 html:not([data-mode]) h1 { font-size: min(11rem, 17.6vw); }
-html:not([data-mode]) .tagline { margin-top: 0.9em; color: white; }
+html:not([data-mode]) .tagline { margin-top: 0.9em; }
 html:not([data-mode]) .panel { font-size: 1.15rem; }

@@ -3,6 +3,7 @@
 // where any of them are. Green says how far a spot is inside one of the solid
 // letters, or outside if it is negative. Their shape, light and shadow need that.
 import { DataTexture, DataUtils, HalfFloatType, LinearFilter, RGFormat } from 'three';
+import { lightAround } from './title-light.js';
 
 // All in letter heights of the name.
 const REACH = 0.24;       // how far from a letter the distances go
@@ -10,11 +11,12 @@ const SPACING = 0.045;    // more room between the letters than in a text, becau
 const GAP = 0.44;         // between two lines of the name
 const UNDER = 0.50;       // from the name to the small line
 const PIXELS = 1.2e6;     // enough for smooth edges, few enough to be quick
+const DIMMER = 0.4;       // how brightly the small line shines, next to the letters
 
 /**
  * `box` is the room for the words in pixels, and `line.size` the size of the small
- * line. Sizes in the result count in letter heights: those of the picture, and how
- * far the feet of the name stand below its middle.
+ * line. Sizes in the result count in letter heights: those of the picture, how far
+ * the feet of the name stand below its middle, and those of the picture of its light.
  */
 export function drawLetters({ text, font, line, box }) {
   const canvas = document.createElement('canvas');
@@ -50,6 +52,7 @@ export function drawLetters({ text, font, line, box }) {
   };
   read();
   const inside = distances(ink, width, height, REACH * unit);
+  const shines = Float32Array.from(ink, (each) => each / 255);
 
   const scale = unit / letter;
   pen.font = line.font.replace('SIZE', `${small.size * scale}px`);
@@ -59,6 +62,7 @@ export function drawLetters({ text, font, line, box }) {
 
   const picture = new Uint16Array(width * height * 2);
   for (let i = 0; i < ink.length; i += 1) {
+    if (shines[i] === 0) shines[i] = (ink[i] / 255) * DIMMER;
     // The first row of a picture is at the bottom.
     const at = ((height - 1 - Math.floor(i / width)) * width + (i % width)) * 2;
     picture[at] = DataUtils.toHalfFloat(ink[i] / 255);
@@ -68,7 +72,10 @@ export function drawLetters({ text, font, line, box }) {
   texture.magFilter = LinearFilter;
   texture.minFilter = LinearFilter;
   texture.needsUpdate = true;
-  return { texture, letter, width: width / unit, height: height / unit, foot: foot - height / unit / 2 };
+  return {
+    texture, letter, width: width / unit, height: height / unit, foot: foot - height / unit / 2,
+    light: lightAround({ ink: shines, width, height, unit }),
+  };
 }
 
 /** Breaks the small line where it has to, into lines of about the same length. All in pixels. */

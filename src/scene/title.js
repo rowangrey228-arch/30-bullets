@@ -1,14 +1,17 @@
-// Hangs the sign in the sky, in the middle of the first view: the site's name in
-// solid letters, and the short line that is printed on the glass under it.
+// Hangs the sign in the night sky, in the middle of the first view: the site's name
+// in softly glowing letters, and the short line that glows in the glass under it.
 import { Vector2, Vector3 } from 'three';
+import settings from '../../settings.js';
 import { cameraAt } from './camera.js';
+import { lamp } from './colors.js';
 import { drawLetters } from './letters.js';
 import { LENS } from './placing.js';
 
 const AWAY = 9;               // how far in front of the camera it hangs
 // The room for the name, as a share of the screen, and where its feet are, from the top.
 const WIDE = { width: 0.56, height: 0.145, foot: 0.405 };
-const TALL = { width: 0.72, height: 0.22, foot: 0.44 };
+const TALL = { width: 0.72, height: 0.22, foot: 0.335 };
+const GLOW = lamp('#F0F8FF', 1.45 * settings.night.letterGlow);   // a cold white, dim enough to keep some tone on the screen
 
 export class Title {
   constructor({ text, font }) {
@@ -20,6 +23,9 @@ export class Title {
       titleSize: { value: new Vector2() },
       titleLetter: { value: 1 },
       titleShown: { value: 1 },
+      titleGlow: { value: GLOW },
+      titleLight: { value: null },
+      titleLightSize: { value: new Vector2() },
     };
   }
 
@@ -41,9 +47,12 @@ export class Title {
     const letters = drawLetters({
       ...this.name, line, box: { width: room.width * width * ratio, height: room.height * height * ratio },
     });
-    const { letters: picture, titleAt, titleSize, titleLetter } = this.uniforms;
+    const { letters: picture, titleAt, titleSize, titleLetter, titleLight, titleLightSize } = this.uniforms;
     picture.value?.dispose();
     picture.value = letters.texture;
+    titleLight.value?.dispose();
+    titleLight.value = letters.light.texture;
+    titleLightSize.value.set(letters.light.width, letters.light.height);
 
     // From sizes on the screen to sizes in the world, where the sign hangs.
     const { eye, raised } = cameraAt(0);
