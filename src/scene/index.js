@@ -76,6 +76,7 @@ export async function startScene(canvas, { level, titleStyle }) {
     defines,
   });
 
+  let shape = null;
   let clouds = null;
   let title = null;
   let glass = null;
@@ -85,14 +86,14 @@ export async function startScene(canvas, { level, titleStyle }) {
     const { shapes, map } = await makeNoise(renderer, 128);
     Object.assign(shared, {
       drift: value(new Vector2()),
-      sky: value(makeSky()),
+      ...makeSky(),
       map: value(map),
       sun: value(sun),
       ...title.uniforms,
     });
     glass = new Glass(shared);
     Object.assign(shared, glass.uniforms);
-    const shape = new CloudShape({ shapes });
+    shape = new CloudShape({ shapes });
     clouds = new Clouds(shared, shape, new CloudLight(shared, shape));
     withSky = backdrop({ SKY: 1 });
   }
@@ -157,6 +158,7 @@ export async function startScene(canvas, { level, titleStyle }) {
         if (!shared.cloudy.value) clouds.restart();
         shared.drift.value.set(-time * 0.016, time * 0.007).multiplyScalar(settings.motion.cloudSpeed);
         shared.titleShown.value = 1 - MathUtils.smoothstep(depth, TITLE_END - 0.06, TITLE_END);
+        shape.draw(renderer, shared.drift.value);
         clouds.draw(renderer);
         [shared.clouds.value, shared.cloudsInFront.value] = clouds.picture.textures;
         shared.cloudPixels.value.set(clouds.picture.width, clouds.picture.height);
