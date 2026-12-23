@@ -71,7 +71,7 @@ function colorsAt(at) {
   while (i < moments.length - 2 && at > moments[i + 1].at) i += 1;
   const { at: from, ...before } = moments[i];
   const { at: to, ...after } = moments[i + 1];
-  const share = smoothstep(at, from, to);
+  const share = Math.min((at - from) / (to - from), 1);
   return Object.fromEntries(Object.entries(before).map(([name, value]) => [
     name, value.isVector3 ? value.clone().lerp(after[name], share) : lerp(value, after[name], share),
   ]));

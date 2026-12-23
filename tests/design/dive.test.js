@@ -423,6 +423,21 @@ test('it turns calmly and never with a jerk', () => {
   assert.ok(Math.max(...jerks) < 1.5, `from one moment to the next ${Math.max(...jerks).toFixed(1)} degrees a second faster`);
 });
 
+test('the light changes by about as much in every frame, so nothing flickers', () => {
+  const frame = PACE / 60;
+  const frames = Array.from({ length: Math.floor(0.74 / frame) }, (_, i) => cameraAt(i * frame).colors);
+  for (const name of ['sunlight', 'shadeHigh', 'haze', 'glow', 'dusk', 'day', 'open']) {
+    // The root is about what the eye sees of a light.
+    const seen = frames.map(({ [name]: light }) => (light.isVector3 ? light.y ** 0.45 : light));
+    const changes = seen.slice(1).map((light, i) => light - seen[i]);
+    const most = Math.max(...changes.map(Math.abs));
+    for (let i = 1; i < changes.length - 1; i += 1) {
+      const off = Math.abs(changes[i] - (changes[i - 1] + changes[i + 1]) / 2) / most;
+      assert.ok(off < 0.12, `${name} jumps at ${(i * frame).toFixed(3)}, by ${off.toFixed(2)} of its fastest change`);
+    }
+  }
+});
+
 test('below the clouds it looks the same way as on the first screen, back at the moon', () => {
   for (const at of [0.50, 0.54, 0.58]) {
     const apart = degrees(ahead(cameraAt(at)).angleTo(ahead(cameraAt(0))));
