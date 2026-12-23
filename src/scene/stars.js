@@ -2,7 +2,7 @@
 // card: one small picture holds how far each star is from home and how fast it moves.
 import {
   BufferGeometry, CustomBlending, DataTexture, FloatType, GLSL3, HalfFloatType, NearestFilter, OneFactor,
-  OrthographicCamera, Points, RawShaderMaterial, RGBAFormat, Vector2, WebGLRenderTarget,
+  OneMinusSrcColorFactor, OrthographicCamera, Points, RawShaderMaterial, RGBAFormat, Vector2, WebGLRenderTarget,
 } from 'three';
 import { starColors } from './galaxy-colors.js';
 import { repeatable, spotInGalaxy } from './placing.js';
@@ -11,6 +11,7 @@ import homeShader from './shaders/star-home.glsl?raw';
 import moveShader from './shaders/star-move.glsl?raw';
 import drawVertex from './shaders/star-draw-vertex.glsl?raw';
 import drawFragment from './shaders/star-draw.glsl?raw';
+import toneShader from './shaders/tone.glsl?raw';
 
 const FAR = 10;
 const camera = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -47,14 +48,14 @@ export class Stars {
     this.points = new Points(geometry, new RawShaderMaterial({
       glslVersion: GLSL3,
       vertexShader: drawVertex.replace('#include home', homeShader),
-      fragmentShader: drawFragment,
+      fragmentShader: drawFragment.replace('#include tone', toneShader),
       uniforms: this.uniforms,
       depthTest: false,
       depthWrite: false,
       transparent: true,
       blending: CustomBlending,
       blendSrc: OneFactor,
-      blendDst: OneFactor,
+      blendDst: OneMinusSrcColorFactor,   // two lights on top of each other never burn out
     }));
     this.points.frustumCulled = false;
   }
@@ -87,20 +88,27 @@ function target(side) {
   });
 }
 
-function makeStars(side, most) {
+export function makeStars(side, most) {
   const homes = new Float32Array(side * side * 4);
   const looks = new Uint8Array(side * side * 4);
   const random = repeatable(30);
   for (let i = 0; i < most; i += 1) {
-    const inGalaxy = i % 5 < 2;
-    homes.set(inGalaxy ? inTheGalaxy(random) : inTheOpen(random), i * 4);
-    // Many small stars, few big ones.
-    const size = Math.min(0.28 + 0.16 * random() ** -0.42, 1.6);
-    const color = starColors[Math.floor(random() ** (inGalaxy ? 0.8 : 1.1) * starColors.length)];
-    const bright = 0.35 + 0.65 * random() ** 1.5;
-    looks.set([...color.map((part) => part * bright * 255), size * 0.6 * 255], i * 4);
+    const inGalaxy = i % 4 === 0;
+    const isGalaxy = i % 900 === 1;
+    homes.set(isGalaxy ? veryFar(random) : inGalaxy ? inTheGalaxy(random) : inTheOpen(random), i * 4);
+    // Very many stars give little light, and very few give a lot.
+    const light = isGalaxy ? 0.05 + 0.2 * random() ** 3 : Math.min(0.020 / (random() + 0.004) ** 0.75, 1.6) * (inGalaxy ? 2.2 : 1);
+    const color = starColors[Math.floor(random() * starColors.length)];
+    looks.set([...color.map((part) => part * 255), Math.min(Math.max((Math.log2(light) + 6) / 8, 0), 1) * 255], i * 4);
   }
   return { homes: data(homes, side, FloatType), looks: data(looks, side) };
+}
+
+/** Other galaxies, tiny and far behind everything. */
+function veryFar(random) {
+  const angle = random() * Math.PI * 2;
+  const out = Math.sqrt(random());
+  return [Math.cos(angle) * out * FAR, Math.sin(angle) * out * FAR, FAR + random() * 0.01, 2];
 }
 
 /** A spot in a cone that starts at the camera and is wide enough for the whole screen. */
@@ -113,7 +121,7 @@ function inTheOpen(random) {
 
 /** A spot in the disc of the galaxy, mostly in the arms. */
 function inTheGalaxy(random) {
-  const { out, angle } = spotInGalaxy(random);
+  const { out, angle } = spotInGalaxy(random, 0.34);
   const height = (random() + random() - 1) * 0.05;
   return [Math.cos(angle) * out, Math.sin(angle) * out, height, 1];
 }

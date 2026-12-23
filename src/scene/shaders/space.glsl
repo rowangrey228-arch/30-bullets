@@ -9,33 +9,44 @@ uniform vec3 emptySpace;
 uniform vec3 nebulaWarm;
 uniform vec3 nebulaCool;
 
+// A galaxy is very far away, so its near side hardly looks bigger than its far
+// side. It is seen as if from this many times as far, through a longer lens.
+const float TELESCOPE = 3.0;
+const float MIDDLE_ = 0.84;     // the picture of the disc has more room for the middle than for the edge
+const float SQUEEZE_ = 0.44;
+
 vec3 space(vec3 ray) {
   vec3 light = emptySpace;
 
-  // Where the ray meets the flat disc.
   vec3 side = galaxyTurn[0], up = galaxyTurn[1], facing = galaxyTurn[2];
+  vec3 from = -galaxyAt * TELESCOPE / galaxySize;                 // the far eye, seen from the galaxy, in sizes of the galaxy
+  vec3 seen = (ray * (galaxyAt.z / ray.z) - galaxyAt) / galaxySize;
+  ray = normalize(seen - from);
+
+  // Where the ray meets the flat disc.
   float slope = dot(ray, facing);
-  float t = dot(galaxyAt, facing) / slope;
-  vec3 hit = (ray * t - galaxyAt) / galaxySize;
+  float t = -dot(from, facing) / slope;
+  vec3 hit = from + ray * t;
   vec2 at = vec2(dot(hit, side), dot(hit, up));
-  vec4 plate = texture(disc, at * 0.5 + 0.5);
-  float onPlate = step(0.0, t) * smoothstep(1.0, 0.9, length(at));
+  vec4 plate = texture(disc, at / (MIDDLE_ + SQUEEZE_ * length(at)) * 0.5 + 0.5);
+  float onPlate = step(0.0, t);
   vec3 plateLight = plate.rgb * plate.rgb * 3.0 * onPlate;
-  float dust = plate.a * 2.8 * onPlate;
+  float dust = plate.a * 3.4 * onPlate;
 
   // The middle is a flattened ball of old stars. Half of it lies in front of
   // the disc and half behind, where the dust can hide it.
-  float squash = 1.0 / 0.72 - 1.0;
-  vec3 c = galaxyAt / galaxySize; c += facing * dot(c, facing) * squash;
-  vec3 r = ray + facing * slope * squash;
-  float len = length(r); r /= len;
-  float nearest = dot(c, r);
-  float off = dot(c, c) - nearest * nearest;
-  float front = smoothstep(-0.09, 0.09, t / galaxySize * len - nearest);
-  vec3 ball = core * (0.9 * exp(-off / 0.0011) + 0.55 * exp(-off / 0.006))
-            + coreEdge * (0.30 * exp(-off / 0.026) + 0.075 * exp(-off / 0.12));
+  float squash = 1.0 / 0.66 - 1.0;
+  vec3 c = from + facing * dot(from, facing) * squash;
+  vec3 d = ray + facing * slope * squash;
+  float len = length(d); d /= len;
+  float nearest = -dot(c, d);
+  float off = max(dot(c, c) - nearest * nearest, 0.0);
+  float beyond = t * len - nearest;
+  float front = 0.5 + 0.5 * beyond / sqrt(beyond * beyond + off + 0.0012);
+  float away = sqrt(off);
+  vec3 ball = core * (2.6 * exp(-away / 0.012) + 2.3 * exp(-away / 0.085));
 
-  vec3 passes = exp(-dust * vec3(0.72, 1.0, 1.35));
-  light += (ball * (1.0 - front) + plateLight) * mix(vec3(1.0), passes, 0.92) + ball * front;
+  vec3 passes = exp(-dust * vec3(0.70, 1.0, 1.45));
+  light += plateLight + ball * mix(passes, vec3(1.0), front);
   return light;
 }

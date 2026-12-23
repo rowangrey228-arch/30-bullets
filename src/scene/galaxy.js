@@ -4,9 +4,9 @@ import { LinearFilter, LinearMipmapLinearFilter, WebGLRenderTarget } from 'three
 import { galaxy as colors } from './galaxy-colors.js';
 import { WINDING } from './placing.js';
 import { ScreenPass } from './screen-pass.js';
-import noise from './shaders/noise.glsl?raw';
 import discShader from './shaders/disc.glsl?raw';
 
+export const discDefines = { WINDING: WINDING.toFixed(3), MIDDLE: '0.84', SQUEEZE: '0.44' };
 const TILES = 8;                // the picture is painted in 8 x 8 parts, a few per frame
 
 export class GalaxyPainter {
@@ -17,8 +17,8 @@ export class GalaxyPainter {
     });
     this.picture.scissorTest = true;
     this.paint = new ScreenPass({
-      shader: noise + discShader,
-      defines: { WINDING: WINDING.toFixed(3) },
+      shader: discShader,
+      defines: discDefines,
       uniforms: Object.fromEntries(['oldStars', 'youngStars', 'discGlow', 'redGas'].map((name) => [name, { value: colors[name] }])),
     });
   }

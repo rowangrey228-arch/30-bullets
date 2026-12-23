@@ -10,6 +10,7 @@ uniform float spin;
 
 const float FAR = 10.0;
 const float NEAR = 0.35;
+const float TELESCOPE = 3.0;   // the same as in space.glsl
 
 struct Home {
   vec2 screen;    // in half screen heights from the middle
@@ -21,9 +22,16 @@ struct Home {
 Home homeOf(vec4 star) {
   Home home;
   vec3 at;
-  if (star.w > 0.5) {
-    // A star of the galaxy turns with it.
-    at = galaxyAt + galaxySize * (galaxyTurn * star.xyz);
+  if (star.w > 1.5) {
+    // Another galaxy, so far away that nothing moves it.
+    at = vec3(star.xy * length(lens) * 1.15, star.z);
+    home.shown = 1.0;
+    home.near = 0.0;
+  } else if (star.w > 0.5) {
+    // A star of the galaxy turns with it, and is seen through the same long lens.
+    vec3 off = galaxySize * (galaxyTurn * star.xyz);
+    float away = galaxyAt.z * TELESCOPE;
+    at = galaxyAt + vec3((off.xy - galaxyAt.xy * off.z / galaxyAt.z) * away / (away + off.z), 0.0);
     home.shown = 1.0;
     home.near = 0.10;
   } else {
@@ -33,7 +41,7 @@ Home homeOf(vec4 star) {
     float z = passes + mod(star.z - passes - travel, FAR - passes);
     float c = cos(spin), s = sin(spin);
     at = vec3(mat2(c, s, -s, c) * star.xy * length(lens) * 1.15, z);
-    home.shown = smoothstep(FAR, FAR * 0.75, z) * smoothstep(NEAR, NEAR * 2.5, z);
+    home.shown = smoothstep(FAR, FAR * 0.8, z) * smoothstep(NEAR, NEAR * 2.5, z);
     home.near = clamp(1.15 / z, 0.0, 1.0);
   }
   at.xy -= sway * (0.25 + home.near);
