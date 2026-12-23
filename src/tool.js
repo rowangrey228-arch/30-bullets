@@ -99,26 +99,32 @@ export function startTool() {
     try {
       const request = chosenPdf ? await unlessStopped(readPdfFile(chosenPdf, signal), signal) : { input: box.value };
       const result = await askForSummary(request, { signal, onStage: showStage });
-      setState('done');
+      finish('done');
       show(result);
     } catch (error) {
-      setState('idle');
-      if (error.name !== 'AbortError') {
-        if (!(error instanceof Problem)) console.error(error);
-        showProblem(error instanceof Problem ? error.message : words.errors.unknown, error.forOwner);
-        // Select what's in the box, so pasting the text replaces the link.
-        if (error.pasteInstead) {
-          choosePdf(null);
-          showProblem(error.message, error.forOwner);
-          box.focus({ preventScroll: true });
-          box.select();
-        }
-      }
-    } finally {
-      working = null;
-      showStage(null);
-      go.textContent = words.button;
+      finish('idle');
+      if (error.name !== 'AbortError') explain(error);
     }
+  }
+
+  /** Puts the button and the words below it back. This comes first, because it moves what is shown next. */
+  function finish(state) {
+    working = null;
+    showStage(null);
+    go.textContent = words.button;
+    setState(state);
+  }
+
+  function explain(error) {
+    if (!(error instanceof Problem)) console.error(error);
+    const { message, forOwner, pasteInstead } = error instanceof Problem ? error : new Problem('unknown');
+    if (pasteInstead) {
+      choosePdf(null);
+      // Select what's in the box, so pasting the text replaces the link.
+      box.focus({ preventScroll: true });
+      box.select();
+    }
+    showProblem(message, forOwner);
   }
 
   function show(result) {

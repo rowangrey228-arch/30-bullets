@@ -95,6 +95,23 @@ await check('a problem that pasting solves selects what is in the box', async (p
   assert.deepEqual(box, { id: 'input', all: true });
 });
 
+for (const [place, prepare] of [['on the calm page', () => {}], ['over the moving galaxy', letPanelsScroll]]) {
+  for (const [width, height] of [[320, 568], [360, 640], [375, 667]]) {
+    await check(`a whole error message is in view ${place} at ${width} pixels`, async (page) => {
+      await prepare(page);
+      const body = `${JSON.stringify({ type: 'error', code: 'paywalled', message: words.errors.paywalled })}\n`;
+      await page.route('**/api/summarize', (route) => route.fulfill({ contentType: 'application/x-ndjson', body }));
+      await page.getByLabel(words.boxLabel).fill('https://example.com/article');
+      await go(page);
+      await page.waitForFunction(() => document.querySelector('#problem').textContent);
+      const [end, edge] = await page.evaluate(() => (
+        ['#problem', '#ask'].map((part) => document.querySelector(part).getBoundingClientRect().bottom)
+      ));
+      assert.ok(end < Math.min(edge, height), `it ends at ${end}, the panel at ${edge} and the screen at ${height}`);
+    }, { width, height });
+  }
+}
+
 await check('Stop ends the work and the box is ready again', async (page) => {
   claude.setReplies([{ content: [], ending: 'silent' }]);
   await page.getByLabel(words.boxLabel).fill(TEXT);
