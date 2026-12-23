@@ -88,13 +88,14 @@ export function startTool() {
 
   async function summarize() {
     working = new AbortController();
+    const { signal } = working;
     setState('working');
     showProblem('');
     showStage('reading');
     go.textContent = words.stop;
     try {
-      const request = chosenPdf ? await readPdfFile(chosenPdf) : { input: box.value };
-      const result = await askForSummary(request, { signal: working.signal, onStage: showStage });
+      const request = chosenPdf ? await unlessStopped(readPdfFile(chosenPdf, signal), signal) : { input: box.value };
+      const result = await askForSummary(request, { signal, onStage: showStage });
       setState('done');
       show(result);
     } catch (error) {
@@ -165,10 +166,17 @@ function sourceLabel({ url, name }) {
   return link;
 }
 
-async function readPdfFile(file) {
+async function readPdfFile(file, signal) {
   const { readPdfFile: read } = await import('./pdf.js');
-  const { title, text, skippedPages } = await read(file);
+  const { title, text, skippedPages } = await read(file, signal);
   return { input: text, file: { name: file.name, title, skippedPages } };
+}
+
+/** Waits for some work, but no longer than until the visitor presses "Stop". */
+function unlessStopped(work, signal) {
+  return Promise.race([work, new Promise((_, stop) => {
+    signal.addEventListener('abort', () => stop(signal.reason));
+  })]);
 }
 
 function setState(state) {

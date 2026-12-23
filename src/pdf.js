@@ -9,25 +9,27 @@ pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 
 const LARGEST = 100_000_000;
 
-export async function readPdfFile(file) {
+/** `signal` tells that the visitor has pressed "Stop". */
+export async function readPdfFile(file, signal) {
   if (file.size > LARGEST) throw new Problem('too_big', { pasteInstead: true });
   const start = await file.slice(0, 1024).text();
   if (!start.includes('%PDF-')) throw new Problem('wrong_type', { pasteInstead: true });
 
-  const opening = pdfjs.getDocument({
-    data: await file.arrayBuffer(),
-    cMapUrl: '/cmaps/',
-    cMapPacked: true,
-  });
+  const data = await file.arrayBuffer();
+  signal.throwIfAborted();
+  // The hard work is done beside the page by a helper. When it goes, nothing is left running.
+  const worker = new pdfjs.PDFWorker();
+  signal.addEventListener('abort', () => worker.destroy());
+  const opening = pdfjs.getDocument({ data, worker, cMapUrl: '/cmaps/', cMapPacked: true });
   try {
     const result = await readPdf(await opening.promise);
     if (!result.text.trim()) throw new Problem('scanned_pdf', { pasteInstead: true });
     return result;
   } catch (error) {
-    if (error instanceof Problem) throw error;
+    if (error instanceof Problem || signal.aborted) throw error;
     console.error(error);
     throw new Problem(error.name === 'PasswordException' ? 'locked_pdf' : 'broken_pdf', { pasteInstead: true });
   } finally {
-    opening.destroy();
+    worker.destroy();
   }
 }

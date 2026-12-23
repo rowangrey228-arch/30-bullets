@@ -7,10 +7,12 @@ import { createHandler } from '../../server/handler.js';
 import { startSite } from '../../scripts/serve.js';
 import settings from '../../settings.js';
 import { startFakeClaude } from '../helpers/fake-claude.js';
+import { lines, makePdf } from '../reader/make-pdf.js';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const { words, summarizer } = settings;
 const TEXT = 'Honey bees visit about two million flowers to make one pound of honey. '.repeat(8);
+const PDF = { name: 'bees.pdf', mimeType: 'application/pdf', buffer: makePdf([lines(Array(8).fill(TEXT.slice(0, 71)))]) };
 
 const claude = await startFakeClaude();
 process.env.CLAUDE_API_URL = claude.url;
@@ -106,6 +108,23 @@ await check('Stop ends the work and the box is ready again', async (page) => {
   assert.equal(await page.getByLabel(words.boxLabel).inputValue(), TEXT);
   for (let i = 0; i < 50 && !before.hungUp; i += 1) await new Promise((next) => setTimeout(next, 40));
   assert.ok(before.hungUp, 'the request to Claude went on');
+});
+
+await check('Stop works at once while a PDF is read, and the next try works', async (page) => {
+  let isSlow = true;
+  await page.route(/pdf\.worker/, (route) => (isSlow ? null : route.continue())); // At first, its reader never arrives.
+  await page.locator('#pdf').setInputFiles(PDF);
+  await go(page);
+  await page.getByText(words.reading).waitFor();
+  await pause(page);
+  await page.getByRole('button', { name: words.stop }).click();
+  await page.getByRole('button', { name: words.button }).waitFor({ timeout: 2000 });
+  assert.equal(await problem(page), '');
+  isSlow = false;
+  await pause(page);
+  await go(page);
+  await page.locator('#bullets li').first().waitFor();
+  assert.equal(await page.locator('#source').textContent(), PDF.name);
 });
 
 await check('an empty box and a text that is too long are explained at once', async (page) => {
