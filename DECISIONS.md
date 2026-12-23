@@ -18,6 +18,10 @@ What was decided while building this site, and why. Newest at the bottom of each
 - **The page measures its own speed and picks a simpler or finer picture by itself.** The name of the graphics card only gives a first guess. A simpler picture that doesn't help is taken back, because some phones save power by showing only 30 pictures a second.
 - **A still galaxy replaces the moving one for people who have switched off animations, and on devices without 3D.** `DESIGN.md` asks for it. Without a graphics card, the processor would draw everything far too slowly, so that counts as no 3D. A slow graphics card gets the simplest moving picture.
 - **The lower part of the galaxy view has only a few stars.** The owner saw that and accepted it, so it isn't a fault to fix.
+- **Above the clouds it is night, with a big moon at the middle right.** `DESIGN.md` still describes a blue day sky with a little warmth near the horizon. The owner changed that later: "Above the clouds, it just needs to be nighttime, and the letters on the glass need to be glowing. And there should be a big moon above the clouds." Everything below the clouds stayed as it was.
+- **The glass behind the name is smooth and milky, like a frosted glass door.** `DESIGN.md` asks for droplets and drips, and a later message for ice. The owner saw both, didn't like them and sent a photo of such a door: "Make it similar. Forget the condensation and the frozen aspects." So nothing grows, runs or freezes on the glass.
+- **The letters, their font and their light are finished.** The owner likes them as they are. Two other fonts were liked as well, Zalando Sans Expanded and Kanit.
+- **The clouds, the moon, the stars and the glass are drawn by code.** Photos of real ones, and the owner's photo of the door, were only looked at to compare. None of them is in this project.
 
 ## Reading sources
 
