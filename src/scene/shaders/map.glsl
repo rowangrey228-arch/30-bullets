@@ -1,16 +1,20 @@
-// The cloud layer seen from straight above, 512 pixels wide:
-// red = how high the heaps reach, green = how closed the layer is,
-// blue = where clouds grow tall, alpha = soft variation.
+// The cloud deck seen from straight above:
+// red = how high its top is, green = how low its underside is, blue = how flat the
+// top is (1 = level, less on slopes), alpha = large soft swells, from 0 to 1.
 in vec2 uv;
 out vec4 color;
 
+// Softly rounded heads side by side, with smaller ones on them. All of them end at about the height TOP.
+float topAt(vec2 at) {
+  at += vec2(hills(vec3(at, 0.13), 5), hills(vec3(at, 0.71), 5)) * 0.04;
+  float big = heads(vec3(at, 0.22), 9), middle = heads(vec3(at, 0.58), 19), small = heads(vec3(at, 0.83), 41);
+  return TOP - 0.5 + big * 0.18 + middle * mix(0.08, 0.16, big) + small * mix(0.02, 0.07, middle);
+}
+
 void main() {
-  vec2 bend = vec2(hills(vec3(uv, 0.13), 5), hills(vec3(uv, 0.71), 5));
-  vec2 at = uv + bend * 0.045;
-  float swell = hills(vec3(at, 0.31), 2) * 0.6 + hills(vec3(at, 0.47), 5) * 0.4;
-  float closed = 0.62 + swell * 0.75 + hills(vec3(at, 0.77), 11) * 0.18;
-  float grows = 0.42 + hills(vec3(at, 0.09), 3) * 0.95 + hills(vec3(at, 0.59), 7) * 0.4;
-  float heap = heads(vec3(at, 0.22), 7);
-  float lumps = heap * 0.55 + heads(vec3(at, 0.58), 14) * mix(0.18, 0.40, heap) + heads(vec3(at, 0.83), 29) * 0.14;
-  color = clamp(vec4(lumps * 1.25 - 0.08, closed, grows, swell * 0.5 + 0.5), 0.0, 1.0);
+  const float near = 0.002;
+  vec2 slope = vec2(topAt(uv + vec2(near, 0.0)) - topAt(uv - vec2(near, 0.0)),
+                    topAt(uv + vec2(0.0, near)) - topAt(uv - vec2(0.0, near))) / (2.0 * near * SEA);
+  float swells = 0.5 + 0.5 * (hills(vec3(uv, 0.31), 5) + hills(vec3(uv, 0.47), 11) * 0.5);
+  color = vec4(topAt(uv), UNDERSIDE + 0.16 * (0.5 - swells), 1.0 / sqrt(1.0 + dot(slope, slope)), swells);
 }
