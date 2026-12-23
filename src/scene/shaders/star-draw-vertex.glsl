@@ -8,8 +8,7 @@ precision highp int;
 uniform sampler2D looks;       // color, and how much light it gives
 uniform sampler2D moved;
 uniform sampler2D disc;
-uniform sampler2D clouds;
-uniform bool cloudy;           // whether any clouds can hide a star
+uniform sampler2D mist;        // around the camera. Of all clouds, only this can hide a star
 uniform float open;
 uniform float count;
 uniform float pixel;           // how many device pixels a half screen height has
@@ -48,7 +47,7 @@ void main() {
 
   // While the sky is still bright, only the brightest stars can be seen.
   light *= open * open;
-  if (cloudy) light *= textureLod(clouds, screen * 0.5 + 0.5, 0.0).a;
+  light *= textureLod(mist, screen * 0.5 + 0.5, 0.0).a;
   light *= 0.95 + 0.05 * sin(time * (0.6 + look.a * 1.3) + float(gl_VertexID) * 2.4);
   tint = look.rgb * light;
 

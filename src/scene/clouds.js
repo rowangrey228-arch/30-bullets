@@ -5,12 +5,18 @@ import { grainPicture } from './grain.js';
 import { ScreenPass } from './screen-pass.js';
 import skyShader from './shaders/sky.glsl?raw';
 import cloudShader from './shaders/clouds.glsl?raw';
+import colorsShader from './shaders/cloud-colors.glsl?raw';
+import mistShader from './shaders/mist.glsl?raw';
 import shapeShader from './shaders/cloud-shape.glsl?raw';
 
 const FINE = 0.6;        // the finest detail that is drawn, in pixels of the finished picture
 // Every frame the rays go through another spot of their blocks and begin a little later or
 // earlier. Steps of these three sizes fill the space evenly, however many frames are added up.
 const NEXT = [0.8191725133961645, 0.6710436067037893, 0.5497004779019703];
+const EVEN = 8;          // the mist is so even that one pixel of it is enough for this many across and down
+
+const withParts = (shader) => shader.replace('#include sky', skyShader)
+  .replace('#include shape', shapeShader).replace('#include colors', colorsShader);
 
 export class Clouds {
   /** `shape` is a CloudShape: where there is cloud. `light` is a CloudLight: what shines on it. */
@@ -25,6 +31,7 @@ export class Clouds {
     this.driftBefore = new Vector2();
     this.eyeBefore = new Vector3();
     this.fresh = target(3);
+    this.mist = target(1);
     this.uniforms = {
       ...shared,
       ...shape.uniforms,
@@ -34,12 +41,11 @@ export class Clouds {
       finest: { value: new Vector2() },
       turn: { value: 0 },
       grains: { value: grainPicture() },
+      mist: { value: this.mist.texture },
       steps: { value: 1 },
     };
-    this.march = new ScreenPass({
-      shader: cloudShader.replace('#include sky', skyShader).replace('#include shape', shapeShader),
-      uniforms: this.uniforms,
-    });
+    this.march = new ScreenPass({ shader: withParts(cloudShader), uniforms: this.uniforms });
+    this.breathe = new ScreenPass({ shader: withParts(mistShader), uniforms: this.uniforms });
     const [all, front, distances] = this.fresh.textures;
     this.movement = { backBefore: { value: new Matrix3() }, moved: { value: new Vector3() }, flying: { value: 0 } };
     const { pixels, nudge } = this.uniforms;
@@ -50,7 +56,7 @@ export class Clouds {
   }
 
   prepare(renderer) {
-    return Promise.all([this.light, this.march, this.all, this.front].map((part) => part.prepare(renderer)));
+    return Promise.all([this.light, this.breathe, this.march, this.all, this.front].map((part) => part.prepare(renderer)));
   }
 
   setSize(width, height) {
@@ -65,12 +71,17 @@ export class Clouds {
     this.uniforms.steps.value = cloudSteps;
   }
 
-  draw(renderer) {
+  /** Draws the mist around the camera, and the clouds as long as they are `inView` behind it. */
+  draw(renderer, inView) {
     // Always about the same number of rays and of finished pixels, whatever the shape of the screen.
     renderer.getDrawingBufferSize(this.many);
     const { x: width, y: height } = this.many;
     const whole = Math.min(1, Math.sqrt(this.most / (width * height)));
     this.many.multiplyScalar(whole).round();
+    this.mist.setSize(Math.ceil(this.many.x / EVEN), Math.ceil(this.many.y / EVEN));
+    this.breathe.draw(renderer, this.mist);
+    if (!inView) return;
+
     this.few.set(width, height).multiplyScalar(Math.min(whole, Math.sqrt(this.rays / (width * height)))).round();
     this.fresh.setSize(this.few.x, this.few.y);
 

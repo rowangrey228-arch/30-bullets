@@ -15,6 +15,7 @@ uniform float open;                // 0 while the sky hides the stars, 1 when no
 uniform sampler2D clouds;
 uniform sampler2D cloudsInFront;   // only those between the camera and the title
 uniform vec2 cloudPixels;
+uniform sampler2D mist;           // around the camera, in front of everything
 #include sky
 #include moon
 #include night-stars
@@ -36,15 +37,17 @@ void main() {
   opened = openAt(ray, open);
   light = skyAt(ray);
   // On the way down the moon fades behind mist. It and the stars around it are gone before space opens.
-  float mist = 1.0 - smoothstep(0.0, 0.75, day);
-  if (day > 0.0) light = mix(light, withMoon(light + nightStars(ray), screen.xy, mist), day);
+  float hidden = 1.0 - smoothstep(0.0, 0.75, day);
+  if (day > 0.0) light = mix(light, withMoon(light + nightStars(ray), screen.xy, hidden), day);
 #endif
   if (opened > 0.0) light = mix(light, space(normalize(lookSpace * screen)), opened);
 #ifdef SKY
   vec4 cloud = soften(clouds, uv, cloudPixels);
-  light = light * cloud.a + cloud.rgb;
-  // Clouds in front of the moon also take away its glare.
-  light += moonGlare(screen.xy) * soften(clouds, moonAt / lens * 0.5 + 0.5, cloudPixels).a * day;
+  vec4 around = textureLod(mist, uv, 0.0);
+  light = (light * cloud.a + cloud.rgb) * around.a + around.rgb;
+  // Clouds and mist in front of the moon also take away its glare.
+  vec2 moon = moonAt / lens * 0.5 + 0.5;
+  light += moonGlare(screen.xy) * soften(clouds, moon, cloudPixels).a * textureLod(mist, moon, 0.0).a * day;
   if (titleShown > 0.0) {
     // Take the nearer clouds off, set the glass and the letters behind them, and put them back.
     vec4 near = soften(cloudsInFront, uv, cloudPixels);

@@ -29,7 +29,8 @@ import titleShader from './shaders/title.glsl?raw';
 import toneShader from './shaders/tone.glsl?raw';
 
 const GALAXY_AWAY = 10;
-const CLOUDS_END = 0.70;      // deeper than this no cloud is left in view
+const CLOUDS_END = 0.38;      // deeper than this the mist around the camera hides all clouds,
+const MIST_END = 0.70;        // and deeper than this the mist is gone too
 const TITLE_END = 0.24;       // deeper than this the sign is out of view
 const TITLE_RISES = 1;        // how far it has glided up at depth 0.1. After that it goes faster and faster
 
@@ -72,9 +73,9 @@ export async function startScene(canvas, { level, titleStyle }) {
     nebulaWarm: value(galaxyColors.nebulaWarm),
     nebulaCool: value(galaxyColors.nebulaCool),
     emptySpace: value(lightFor(settings.colors.background)),
-    cloudy: value(false),
-    clouds: value(null),
-    cloudsInFront: value(null),
+    clouds: value(noClouds),
+    cloudsInFront: value(noClouds),
+    mist: value(noClouds),
     cloudPixels: value(new Vector2(1, 1)),
   };
 
@@ -113,6 +114,7 @@ export async function startScene(canvas, { level, titleStyle }) {
 
   let place;
   let moon;
+  let cloudy = false;
   const finest = () => Math.min(window.devicePixelRatio, 2);
 
   /** As many pixels as the level allows. This is all that a new level changes, so it takes no time in flight. */
@@ -154,7 +156,7 @@ export async function startScene(canvas, { level, titleStyle }) {
     renderer, stars, clouds, shared, resize, setLevel,
 
     /** Whether clouds are in view, which is what takes the most time to draw. */
-    get cloudy() { return shared.cloudy.value; },
+    get cloudy() { return cloudy; },
 
     draw({ depth, travel, time, seconds, cursor, push }) {
       const camera = cameraAt(Math.min(depth, 1));
@@ -178,21 +180,22 @@ export async function startScene(canvas, { level, titleStyle }) {
       if (spaceShows) painter.finish(renderer);
       else painter.work(renderer);
 
-      const cloudy = Boolean(clouds) && depth < CLOUDS_END;
-      if (cloudy) {
-        if (!shared.cloudy.value) clouds.restart();
+      const misty = Boolean(clouds) && depth < MIST_END;
+      const hidden = !cloudy;
+      cloudy = misty && depth < CLOUDS_END;
+      if (cloudy && hidden) clouds.restart();
+      if (misty) {
         shared.drift.value.set(-time * 0.016, time * 0.007).multiplyScalar(settings.motion.cloudSpeed);
         shared.titleAt.value.y = title.height + TITLE_RISES * (depth / 0.1) ** 2;
         shared.titleShown.value = 1 - MathUtils.smoothstep(depth, TITLE_END - 0.06, TITLE_END);
-        clouds.draw(renderer);
-        [shared.clouds.value, shared.cloudsInFront.value] = clouds.picture.textures;
-        shared.cloudPixels.value.set(clouds.picture.width, clouds.picture.height);
+        clouds.draw(renderer, cloudy);
         if (shared.titleShown.value > 0) glass.draw(renderer);
       }
-      shared.cloudy.value = cloudy;
+      [shared.clouds.value, shared.cloudsInFront.value] = cloudy ? clouds.picture.textures : [noClouds, noClouds];
+      if (cloudy) shared.cloudPixels.value.set(clouds.picture.width, clouds.picture.height);
+      shared.mist.value = misty ? clouds.mist.texture : noClouds;
       // Below the clouds the dark sky stays a little longer, until space has fully opened.
       const skyShows = Boolean(clouds) && shared.open.value < 1;
-      if (skyShows && !cloudy) shared.clouds.value = noClouds;
       (skyShows ? withSky : onlySpace).draw(renderer);
 
       if (spaceShows) {
