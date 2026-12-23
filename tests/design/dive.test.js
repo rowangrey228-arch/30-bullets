@@ -7,7 +7,7 @@ globalThis.window = Object.assign(new EventTarget(), { innerHeight: 800 });
 globalThis.document = { body: {}, activeElement: { matches: () => false } };
 globalThis.getComputedStyle = ({ overflowY }) => ({ overflowY });
 const { startZoom, TOOL_READY, DEEPEST } = await import('../../src/zoom.js');
-const { cameraAt, lookAlong, WAY, WAY_TOP } = await import('../../src/scene/camera.js');
+const { cameraAt, lookAlong } = await import('../../src/scene/camera.js');
 const { default: settings } = await import('../../settings.js');
 
 // ── What visitors do. Every movement is an event with its time in milliseconds. ──
@@ -400,11 +400,8 @@ test('from depth 0.76 on the camera stands still, so space looks the same whatev
   }
 });
 
-test('the camera only ever sinks, along the way that the clouds keep clear', () => {
+test('the camera only ever sinks', () => {
   for (const [i, { at, eye }] of way.entries()) {
-    const sunk = WAY_TOP - eye.y;
-    const [x, z] = ['x', 'y'].map((side) => WAY[0][side] + WAY[1][side] * sunk + WAY[2][side] * sunk ** 2 + WAY[3][side] * sunk ** 3);
-    assert.ok(Math.hypot(eye.x - x, eye.z - z) < 1e-9, `beside the way at ${at}`);
     if (i > 0) assert.ok(eye.y <= way[i - 1].eye.y, `up again at ${at}`);
   }
 });
@@ -438,9 +435,9 @@ test('the light changes by about as much in every frame, so nothing flickers', (
   }
 });
 
-test('below the clouds it looks the same way as on the first screen, back at the moon', () => {
-  for (const at of [0.50, 0.54, 0.58]) {
-    const apart = degrees(ahead(cameraAt(at)).angleTo(ahead(cameraAt(0))));
-    assert.ok(apart < 8, `${apart.toFixed(1)} degrees beside it at ${at}`);
+test('when space opens, the camera already looks almost where it comes to rest, so the galaxy hardly moves sideways', () => {
+  for (const { at, ...camera } of between(0.58, 0.76)) {
+    const apart = degrees(ahead(camera).angleTo(ahead(cameraAt(1))));
+    assert.ok(apart < 6, `${apart.toFixed(1)} degrees beside it at ${at}`);
   }
 });

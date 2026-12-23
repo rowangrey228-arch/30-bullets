@@ -10,16 +10,15 @@ const RAISED = 0.15;         // its lens starts raised, which shows more sky and
 
 // The way through space: once the camera has sunk by d below WAY_TOP, it is at
 // WAY[0] + WAY[1] d + WAY[2] d² + WAY[3] d³ (first x, then z). So it glides forward,
-// dives through the clouds and levels out below them, in a gentle bend to the left
-// and back to the right. cloud-shape.js keeps the clouds away from exactly such a
-// curve, so it can't have more than these four parts.
-export const WAY = [new Vector2(0, 0.0125), new Vector2(0, -3), new Vector2(-0.19, 0.89), new Vector2(0.043, -0.132)];
-export const WAY_TOP = 2.75;
+// goes straight through the flat deck of clouds and levels out below it, in a gentle
+// bend to the left and back to the right.
+const WAY = [new Vector2(0, 0.0125), new Vector2(0, -3), new Vector2(-0.19, 0.89), new Vector2(0.043, -0.132)];
+const WAY_TOP = 2.75;
 
-// After every tenth of the way to REST: how high the camera is. The tops of the clouds
-// reach from 1 to 2, their undersides lie at -0.15.
+// After every tenth of the way to REST: how high the camera is. The tops of the deck lie at 1.1 and its
+// underside at -0.2, but nobody sees that one: around the camera there is mist, until space opens.
 const heights = [2.75, 2.50, 2.16, 1.73, 1.24, 0.73, 0.21, -0.28, -0.72, -1.08, -1.40];
-// How far it looks up (+) or down (-): down to the clouds first, then up again to the moon.
+// How far it looks up (+) or down (-): down to the clouds first, then up again, and in the end at the galaxy.
 const looks = [0, -0.04, -0.17, -0.25, -0.23, -0.12, 0.02, 0.09, 0.04, -0.03, -0.03];
 // How far it turns to the left (+) or right (-): it keeps an eye on the moon, which hangs on the right.
 const turns = [0, -0.01, -0.03, -0.05, -0.06, -0.06, -0.06, -0.07, -0.08, -0.08, -0.08];
