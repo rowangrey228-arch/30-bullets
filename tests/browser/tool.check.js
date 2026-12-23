@@ -198,6 +198,16 @@ await check('an empty box and a text that is too long are explained at once', as
   assert.equal(claude.requests.length, asked);
 });
 
+await check('a PDF that is too long brings the box back, for the part that is needed', async (page) => {
+  const paper = lines(Array(50).fill(TEXT.slice(0, 71)));
+  await page.locator('#pdf').setInputFiles({ ...PDF, buffer: makePdf(Array(120).fill(paper)) });
+  await go(page);
+  await page.waitForFunction(() => document.querySelector('#problem').textContent);
+  assert.match(await problem(page), /3\d\d,\d{3} characters/);
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'input');
+  assert.ok(await page.locator('#pick').isVisible());
+});
+
 await check('a link can be dragged into the box, and a PDF anywhere on the panel', async (page) => {
   const devtools = await page.context().newCDPSession(page);
   const drag = async (target, data) => {

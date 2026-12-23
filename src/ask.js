@@ -32,7 +32,8 @@ export async function askForSummary(request, { signal, onStage }) {
   const { length } = request.input;
   if (!request.input.trim()) throw new Problem('empty');
   if (length > MOST) {
-    throw new Problem('too_long', { message: fill(errors.too_long, { length, most: MOST }) });
+    // For the part of a PDF that is needed, the box has to come back.
+    throw new Problem('too_long', { message: fill(errors.too_long, { length, most: MOST }), pasteInstead: Boolean(request.file) });
   }
 
   const connection = new AbortController();
