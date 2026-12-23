@@ -24,12 +24,8 @@ uniform int steps;          // how many steps a ray may take
 uniform vec3 sunlight;
 uniform vec3 shadeHigh;
 uniform vec3 shadeLow;
-uniform vec3 titleAt;       // where the title stands,
-uniform vec2 titleSize;     // how large it is, counted in letters,
-uniform float titleLetter;  // how high a letter is,
-uniform vec3 titleGlow;     // and the light that the letters give off
+uniform vec3 titleAt;       // where the title stands
 uniform vec3 haze;
-uniform float veil;         // how much blue haze lies in the gaps
 uniform sampler3D lit;      // the light in the clouds, see cloud-light.glsl
 uniform vec4 block;
 
@@ -38,12 +34,14 @@ const float SOFT = 2.5;        // the same for soft light, and how the block of 
 const float NEARNESS = 3.0;
 // Moonlight on its way through a cloud, scattered once, a few times and many times:
 const vec3 STOPS = vec3(26.0, 9.0, 2.5);     // how quickly the cloud stops it,
-const vec3 KEEPS = vec3(0.66, 0.74, 0.60);   // how much it keeps its direction (0 = not at all, 1 = fully),
-const vec3 COUNTS = vec3(0.45, 0.16, 0.10);  // and how much of it there is
-const float PASSED = 0.02;     // how much light the clouds pass on to each other
-const float SKYLIGHT = 0.25;   // how much of the sky's light they catch,
-const float LETTERS = 0.10;    // and how much of the letters' light
-const float HAZE_REACH = 0.02;
+const vec3 KEEPS = vec3(0.40, 0.30, 0.20);   // how much it keeps its direction (0 = not at all, 1 = fully),
+const vec3 COUNTS = vec3(0.27, 0.19, 0.06);  // and how much of it there is
+const float SKYLIGHT = 0.36;   // how much of the sky's light the clouds catch
+const float FOLDS = 0.15;      // how much light is left in the folds between the billows,
+const float TOPS = 1.25;       // and how much falls on top of them
+const float SILVER = 0.62;     // how bright the mist is at the top of the deck,
+const float FALLS = 1.66;      // and how quickly it gets darker on the way down
+const vec2 HAZE_REACH = vec2(0.02, 0.25);   // how thick the air is above the deck, and below it
 const float FARTHEST = 70.0;
 const float SHORTEST = 0.080;  // the first step of a ray
 const float LONGER = 0.038;    // how much longer the steps get on the way
@@ -78,36 +76,43 @@ vec3 towardsCamera(vec3 ray) {
 }
 
 // Air in front of the clouds: bluish close by, the color of the horizon far away.
+// Below the deck it's thicker, so that the underside melts into the darkness without a border.
 vec3 throughAir(vec3 color, float hidden, float reach, vec3 ray) {
-  float faded = 1.0 - exp(-pow(reach * HAZE_REACH, 1.4));
+  float air = mix(HAZE_REACH.y, HAZE_REACH.x, smoothstep(UNDERSIDE, UNDERSIDE + 0.5, eye.y));
+  float faded = 1.0 - exp(-pow(reach * air, 1.4));
   vec3 far = skyAt(normalize(vec3(ray.x, max(ray.y, 0.012), ray.z)));
   return mix(color, mix(haze, far, smoothstep(0.0, 0.7, faded)) * hidden, faded);
 }
 
-// The light of the letters. To the clouds around them they are one long, soft lamp.
-vec3 fromLetters(vec3 p, float blur) {
-  vec2 size = titleSize * titleLetter;
-  vec3 way = titleAt - p;
-  way.xy = sign(way.xy) * max(abs(way.xy) - size * vec2(0.44, 0.25), 0.0);
-  float away = length(way);
-  vec3 arrives = titleGlow * LETTERS * size.y / (size.y + 3.0 * away) / (1.0 + 0.02 * away * away);
-  if (arrives.g < 0.001) return vec3(0.0);
-  return arrives * exp(-3.0 * cloudAt(p + way * min(0.2 / away, 1.0), blur + 1.0, 1));
+// The deeper moonlight gets into the clouds, the more it takes on the color of the shade.
+vec3 bluer(float much) {
+  return mix(sunlight, shadeHigh * (sunlight.g / shadeHigh.g), much);
 }
 
-// The light that a bit of cloud at this place sends to the camera.
-vec3 lightAt(vec3 p, vec3 ray, float t, float blur, vec3 onward) {
+// Inside the deck the moonlight comes from everywhere. It fades evenly from the tops down to the underside
+// and gets bluer, until only the last light of the sky is left. A soft glow tells where the moon is.
+vec3 inTheMist(vec3 p, vec3 ray, float swells) {
+  float sunk = max(TOP - 0.5 * (p.y + eye.y), 0.0);
+  float ahead = dot(ray, normalize(moonPlace.xyz));
+  float glow = 0.91 / pow(1.09 - 0.6 * ahead, 1.5) + exp(60.0 * (ahead - 1.0) - 5.0 * sunk);
+  float down = smoothstep(0.0, 1.2, sunk);
+  return bluer(mix(0.35, 0.90, down)) * SILVER * glow * exp(-FALLS * sunk) * mix(0.85, 1.15, swells) + dusk * down;
+}
+
+// The light that a bit of cloud at this place sends to the camera. `open` is 0 in a fold between the billows, and 1 on top of one.
+vec3 lightAt(vec3 p, vec3 ray, float t, float blur, vec3 onward, float open) {
   float reach = 0.22 + t * 0.03;
   float through = textureLod(lit, inBlock(p + sun * reach), 0.0).b;
   // In deep shade nothing is left to look for. Leaving out the last little bit everywhere hides where that begins.
   vec3 straight = max(onward * pow(vec3(through), STOPS / SOFT) - 0.004, 0.0);
   if (straight.x + straight.y + straight.z > 0.0) straight *= exp(-STOPS * closeBy(p, reach, blur));
-  // Light that was scattered many times comes from a little deeper inside.
-  vec2 around = textureLod(lit, inBlock(p + ray * 0.25), 0.0).rg;
-  vec3 here = sunlight * (straight.x + straight.y + straight.z + PASSED * around.r)
-    + SKYLIGHT * mix(shadeLow, shadeHigh, around.g) + fromLetters(p, blur);
-  // Deep in the gaps everything sinks into blue haze.
-  return mix(here, below, veil * smoothstep(0.6, -1.8, p.y));
+  float sky = textureLod(lit, inBlock(p + ray * 0.25), 0.0).g;
+  float swells = deckAt(p, 3.0).a;
+  vec3 here = sunlight * (straight.x + straight.y) + bluer(0.4) * straight.z + SKYLIGHT * mix(shadeLow, shadeHigh, sky * sky);
+  here *= mix(FOLDS, TOPS, open) * mix(0.8, 1.2, swells);
+  // Once the camera is in the deck, everything close to it is mist.
+  float mist = (1.0 - smoothstep(TOP - 0.15, TOP + 0.25, eye.y)) * (1.0 - smoothstep(1.4, 2.8, t));
+  return mix(here, inTheMist(p, ray, swells), mist);
 }
 
 // The steps of a ray get longer with the distance. `n` counts them, also in parts.
@@ -155,7 +160,7 @@ void main() {
       if (skip > wide) { before = t; denseBefore = 0.0; n += skip; t = distanceAfter(n); continue; }
     }
     float blur = log2((max(t, 0.01) * finest.x + finest.y) * float(textureSize(shapes, 0).x) / TILE);
-    float dense = cloudAt(p, blur, 2), deep = within;
+    float dense = cloudAt(p, blur, 2), deep = within, open = standsOut;
     float thick = 0.5 * (dense + denseBefore) * (t - before) * THICKNESS;
     if (thick > 1.0 && t - before > rung * 0.1) {
       // Too much cloud for one step: its edge and its light would be missed. Go back and take a shorter one.
@@ -165,8 +170,8 @@ void main() {
     }
     if (dense + denseBefore > 0.0) {
       // The light at the very edge counts too. Otherwise the first step inside would decide how bright a cloud is.
-      if (denseBefore == 0.0) lightBefore = lightAt(eye + ray * before, ray, before, blur, onward);
-      vec3 here = dense > 0.0 ? lightAt(p, ray, t, blur, onward) : lightBefore;
+      if (denseBefore == 0.0) lightBefore = lightAt(eye + ray * before, ray, before, blur, onward, open);
+      vec3 here = dense > 0.0 ? lightAt(p, ray, t, blur, onward, open) : lightBefore;
       // Between two steps, the light and what shows through fade by the same share on every bit of the way.
       vec3 fades = thick + log(max(lightBefore, 1e-5) / max(here, 1e-5));
       fades = mix(fades, vec3(0.002), lessThan(abs(fades), vec3(0.002)));
