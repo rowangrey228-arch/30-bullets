@@ -103,7 +103,7 @@ const stages = [
   {
     // The moon is gone, and the last clouds dissolve.
     at: 0.60,
-    sunlight: lamp('#BCCDEE', 0.20),
+    sunlight: lamp('#BCCDEE', 0.03),
     shadeHigh: lamp('#6E8DC6', 0.18),
     shadeLow: lamp('#5E7AAC', 0.06),
     haze: lightFor('#0A101A'),
@@ -118,7 +118,7 @@ const stages = [
   {
     // Space opens.
     at: 0.68,
-    sunlight: lamp('#9DB0DA', 0.08),
+    sunlight: lamp('#9DB0DA', 0.012),
     shadeHigh: lamp('#5A74A8', 0.07),
     shadeLow: lamp('#46608E', 0.02),
     haze: lightFor('#070B12'),
@@ -133,7 +133,7 @@ const stages = [
   {
     // From here on there is nothing but space.
     at: 0.75,
-    sunlight: lamp('#8696C6', 0.02),
+    sunlight: lamp('#8696C6', 0.004),
     shadeHigh: lamp('#4C6296', 0.02),
     shadeLow: lamp('#364C7A', 0.006),
     haze: lightFor('#05070C'),
