@@ -3,6 +3,7 @@
 // It needs Playwright, which is not part of this project, so `npm test` skips it.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
 import { createHandler } from '../../server/handler.js';
 import { startSite } from '../../scripts/serve.js';
 import settings from '../../settings.js';
@@ -195,6 +196,35 @@ await check('an empty box and a text that is too long are explained at once', as
   await go(page);
   assert.match(await problem(page), /600,000 characters/);
   assert.equal(claude.requests.length, asked);
+});
+
+await check('a link can be dragged into the box, and a PDF anywhere on the panel', async (page) => {
+  const devtools = await page.context().newCDPSession(page);
+  const drag = async (target, data) => {
+    const { x, y } = await page.locator(target).boundingBox();
+    for (const type of ['dragEnter', 'dragOver', 'drop']) {
+      await devtools.send('Input.dispatchDragEvent', { type, x: x + 9, y: y + 9, data: { items: [], dragOperationsMask: 1, ...data } });
+    }
+  };
+  await drag('#input', { items: [{ mimeType: 'text/plain', data: 'https://example.com/article' }] });
+  assert.equal(await page.getByLabel(words.boxLabel).inputValue(), 'https://example.com/article');
+  await drag('.intro', { files: [fileURLToPath(import.meta.url)] });
+  assert.match(await page.locator('#chosen-name').textContent(), /\.check\.js/);
+});
+
+await check('a PDF that is dropped while the work goes on changes nothing', async (page) => {
+  claude.setReplies([{ content: [], ending: 'silent' }]);
+  await page.getByLabel(words.boxLabel).fill(TEXT);
+  await go(page);
+  await page.getByText(words.writing).waitFor();
+  const isLeftToTheBrowser = await page.evaluate(() => {
+    const dataTransfer = new DataTransfer();
+    dataTransfer.items.add(new File(['%PDF'], 'late.pdf'));
+    return document.querySelector('#input').dispatchEvent(new DragEvent('drop', { dataTransfer, bubbles: true, cancelable: true }));
+  });
+  assert.equal(isLeftToTheBrowser, false);
+  assert.ok(await page.getByText(words.writing).isVisible());
+  assert.ok(await page.locator('#chosen').isHidden());
 });
 
 await check('a double tap counts once', async (page) => {

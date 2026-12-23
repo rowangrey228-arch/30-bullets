@@ -57,12 +57,15 @@ export function startTool() {
     choosePdf(null);
     box.focus();
   });
-  form.addEventListener('dragover', (event) => event.preventDefault());
+  // A PDF can be dropped anywhere on the panel. Text and links go into the box, and the browser does that by itself.
+  form.addEventListener('dragover', (event) => {
+    if (event.target !== box || event.dataTransfer.types.includes('Files')) event.preventDefault();
+  });
   form.addEventListener('drop', (event) => {
     const [file] = event.dataTransfer.files;
-    if (!file || working) return;
-    event.preventDefault();
-    choosePdf(file);
+    if (!file) return;
+    event.preventDefault(); // Otherwise the browser opens the file, and in some browsers this page is gone.
+    if (!working) choosePdf(file);
   });
 
   find('copy').addEventListener('click', copy);
