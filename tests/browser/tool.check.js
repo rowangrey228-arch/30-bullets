@@ -6,7 +6,7 @@ import { createRequire } from 'node:module';
 import { createHandler } from '../../server/handler.js';
 import { startSite } from '../../scripts/serve.js';
 import settings from '../../settings.js';
-import { startFakeClaude } from '../helpers/fake-claude.js';
+import { answerWith, startFakeClaude } from '../helpers/fake-claude.js';
 import { lines, makePdf } from '../reader/make-pdf.js';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -324,12 +324,16 @@ await check('a visitor can make one summary after another', async (page) => {
 });
 
 for (const width of [320, 390, 768, 1440]) {
-  await check(`nothing sticks out sideways at ${width} pixels`, async (page) => {
-    await page.getByLabel(words.boxLabel).fill(TEXT);
+  await check(`nothing sticks out sideways at ${width} pixels, not even a long word`, async (page) => {
+    const name = 'Quarterly_Report_2025_Final_Version_reviewed_by_finance_v7.pdf';
+    claude.setReplies([answerWith([name, ...Array(30).fill(`- ${name}`)].join('\n'))]);
+    await page.locator('#pdf').setInputFiles({ ...PDF, name });
     await go(page);
     await page.locator('#bullets li').first().waitFor();
-    const extra = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-    assert.equal(extra, 0);
+    const extra = await page.evaluate(() => (
+      ['html', '#summary'].map((part) => document.querySelector(part)).map((part) => part.scrollWidth - part.clientWidth)
+    ));
+    assert.deepEqual(extra, [0, 0]);
   }, { width });
 }
 

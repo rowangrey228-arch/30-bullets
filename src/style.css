@@ -195,11 +195,13 @@ h1 {
 .panel h2 {
   font-size: clamp(2.1rem, 1.3rem + 3.2vw, 3.9rem);
   line-height: 1.04;
-  /* Room for the tails of letters such as g, which would lose their color. */
-  padding-bottom: 0.2em;
-  margin-bottom: -0.2em;
+  overflow-wrap: anywhere;
+  /* Room for the dots on an Ü and the tails of a g or J, which would lose their color without it. */
+  padding: 0.2em 0.06em calc(0.2em + 0.5rem);
+  margin: -0.2em -0.06em calc(-0.2em - 0.5rem);
   color: transparent;
-  background: linear-gradient(170deg, white, var(--text) 45%, color-mix(in srgb, var(--accent) 80%, white)) text;
+  /* The places of the three colors take that room into account. */
+  background: linear-gradient(170deg, white 0.207em, var(--text) calc(45% + 0.109em - 0.222rem), color-mix(in srgb, var(--accent) 80%, white) calc(100% - 0.01em - 0.492rem)) text;
 }
 .intro { margin: 0.9rem 0 1.5rem; color: var(--faint); font-size: 1.1rem; }
 
@@ -275,7 +277,7 @@ textarea:focus-visible {
 
 /* One panel at a time: the bullets take the place of the box. */
 [data-tool="done"] #ask { display: none; }
-#summary-title { outline: none; margin-bottom: 1.6rem; font-size: clamp(1.9rem, 1.3rem + 2.2vw, 3rem); }
+#summary-title { outline: none; margin-bottom: 1.1rem; font-size: clamp(1.9rem, 1.3rem + 2.2vw, 3rem); }
 #bullets { list-style: none; display: grid; gap: 1.05rem; }
 #bullets li { position: relative; padding-left: 1.7rem; overflow-wrap: anywhere; }
 #bullets li::before {
@@ -292,7 +294,7 @@ textarea:focus-visible {
 #bullets li:nth-child(-n + 5) { font-size: 1.16em; font-weight: 600; line-height: 1.5; }
 .note { margin-top: 1.6rem; color: var(--faint); }
 #summary footer { display: flex; flex-wrap: wrap; align-items: center; gap: 0.7rem 0.8rem; margin-top: 1.8rem; }
-.source { flex: 1 1 100%; color: var(--faint); font-size: 0.95rem; }
+.source { flex: 1 1 100%; color: var(--faint); font-size: 0.95rem; overflow-wrap: anywhere; }
 
 @media (max-width: 480px) {
   .actions { gap: 0.6rem; }
