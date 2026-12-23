@@ -63,19 +63,30 @@ function explain(errors, status = 0) {
   if (status >= 500 || /UNAVAILABLE|INTERNAL|DEADLINE_EXCEEDED|api_error/i.test(reason)) return new Error(reason);
 
   const fix = whatToFix(reason, status);
-  if (!fix) return new SiteError('video_unreadable');
+  if (!fix) {
+    console.error(`Google couldn't watch a video. Its answer was "${reason}"`);
+    return new SiteError('video_unreadable');
+  }
   console.error(`YouTube links don't work on this site. To fix it: ${fix}. Google's answer was "${reason}"`);
   return new SiteError('owner_fix');
 }
 
+/**
+ * What the owner has to do, or null when the trouble is the video itself. A 403
+ * that doesn't mention the key or the project is Google's answer to a private video.
+ */
 function whatToFix(reason, status) {
   if (/model_not_found|\bmodel\b.{0,60}\b(?:not found|not supported|not exist)/i.test(reason)) {
     return `correct geminiModel in settings.js, because Google has no model named ${settings.summarizer.geminiModel}`;
   }
+  // This answer also offers billing, but the check with a phone is free.
+  if (/must be verified|\bverify\b|verification/i.test(reason)) {
+    return "open the verify link in Google's answer and scan the code there with your phone, which costs nothing";
+  }
   if (status === 402 || /payment_required|failed_precondition|billing/i.test(reason)) {
     return 'open https://aistudio.google.com and look at the billing page';
   }
-  if (status === 401 || status === 403 || /api.?key|authentication/i.test(reason)) {
+  if (status === 401 || /api.?key|authentication|\bproject\b/i.test(reason)) {
     return 'make a new key at https://aistudio.google.com/apikey and save it at your host as GEMINI_API_KEY';
   }
   return null;

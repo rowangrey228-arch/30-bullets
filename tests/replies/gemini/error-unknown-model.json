@@ -1,0 +1,7 @@
+{
+  "http": 404,
+  "error": {
+    "code": "model_not_found",
+    "message": "The model 'gemini-helium' was not found."
+  }
+}

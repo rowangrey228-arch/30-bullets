@@ -1,0 +1,32 @@
+The NIST Cybersecurity Framework (CSF) 2.0
+
+- NIST's Cybersecurity Framework (CSF) 2.0, dated February 26, 2024, guides organizations of any size, sector or maturity in managing cybersecurity risks.
+- The CSF 2.0 Core organizes cybersecurity outcomes into six Functions: Govern, Identify, Protect, Detect, Respond and Recover.
+- The CSF describes desired outcomes but does not prescribe how organizations should achieve them.
+- Organizations can use CSF Organizational Profiles to compare current cybersecurity posture with a target posture and plan how to close the gaps.
+- CSF 2.0 adds features that highlight the importance of governance and supply chains.
+- NIST says the primary audience for the CSF is people who develop and lead cybersecurity programs, though executives, lawyers, auditors and policymakers can also use it.
+- Before version 2.0, the CSF was called the "Framework for Improving Critical Infrastructure Cybersecurity."
+- The CSF may be adopted voluntarily or through government policies and mandates, and it is not specific to any country.
+- The CSF Core divides each Function into Categories and more detailed Subcategories, which are not an action checklist and whose order implies no priority.
+- The Govern Function covers establishing, communicating and monitoring cybersecurity risk strategy and policy, and Govern informs how the other five Functions are carried out.
+- The Identify Function covers understanding an organization's assets, suppliers and current cybersecurity risks.
+- The Protect Function covers safeguards such as access control, staff training, data security and platform security.
+- The Detect Function covers finding and analyzing possible attacks, while the Respond Function covers actions such as containing detected incidents.
+- The Recover Function covers restoring assets and operations affected by a cybersecurity incident.
+- NIST says Govern, Identify, Protect and Detect activities should happen continuously, and Respond and Recover capabilities should always be ready.
+- The CSF Core applies to information technology, Internet of Things and operational technology, including cloud, mobile and artificial intelligence systems.
+- A CSF Community Profile is a published baseline of outcomes, for example for a sector or threat type, that organizations can adapt into their own targets.
+- CSF Tiers rate the rigor of risk governance and management as Partial (1), Risk Informed (2), Repeatable (3) or Adaptive (4).
+- NIST encourages moving to higher CSF Tiers when risks or mandates are greater, or when cost-benefit analysis shows the improvement is worthwhile.
+- At Tier 1, cybersecurity risk management is irregular and ad hoc, with limited awareness of risks, including supplier risks.
+- At Tier 4, cybersecurity risk management is part of organizational culture, and practices adapt continuously to evolving threats.
+- Online Informative References map CSF outcomes to existing standards, guidelines and regulations.
+- Implementation Examples and Quick-Start Guides, both online, suggest concrete steps for achieving outcomes and getting started with the CSF.
+- The CSF supports two-way communication about cybersecurity risk among executives, managers and practitioners.
+- Organizations can use the CSF to fold cybersecurity into enterprise risk management alongside financial, reputational and other risks.
+- NIST says the CSF can be used with the NIST Risk Management Framework to select and prioritize security controls.
+- NIST notes that cybersecurity and privacy risks overlap, but privacy problems can also arise without any cybersecurity incident.
+- The CSF's supply chain Category asks organizations to prioritize suppliers by criticality, put security requirements into contracts and include suppliers in incident response.
+- NIST's separate AI Risk Management Framework helps manage artificial intelligence risks, which NIST advises treating alongside other enterprise risks.
+- Specific CSF outcomes include maintaining hardware and software inventories, testing backups, preventing unauthorized software and verifying backup integrity before restoration.

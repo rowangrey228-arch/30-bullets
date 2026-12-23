@@ -1,0 +1,36 @@
+{
+  "status": "completed",
+  "steps": [
+    {
+      "type": "thought",
+      "signature": "sig_thought_1"
+    },
+    {
+      "type": "model_output",
+      "content": [
+        {
+          "type": "text",
+          "text": "CANNOT_WATCH"
+        }
+      ]
+    }
+  ],
+  "usage": {
+    "input_tokens_by_modality": [
+      {
+        "modality": "text",
+        "tokens": 280
+      },
+      {
+        "modality": "video",
+        "tokens": 258
+      }
+    ],
+    "total_input_tokens": 538,
+    "total_output_tokens": 2500,
+    "total_thought_tokens": 900,
+    "total_cached_tokens": 0,
+    "total_tool_use_tokens": 0,
+    "total_tokens": 3938
+  }
+}

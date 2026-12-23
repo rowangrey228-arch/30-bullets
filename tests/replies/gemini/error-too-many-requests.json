@@ -1,0 +1,7 @@
+{
+  "http": 429,
+  "error": {
+    "code": "too_many_requests",
+    "message": "You have made too many requests in a short period of time."
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "status": "completed",
+  "steps": [
+    {
+      "type": "processing_call",
+      "id": "call_01",
+      "signature": "sig_call_01"
+    },
+    {
+      "type": "processing_result",
+      "call_id": "call_01",
+      "signature": "sig_result_01"
+    },
+    {
+      "type": "thought",
+      "signature": "sig_thought_1"
+    },
+    {
+      "type": "model_output",
+      "content": [
+        {
+          "type": "text",
+          "text": "# Title: How to sharpen a kitchen knife\n\nThe speaker sharpens a 20 centimetre knife on a wet stone. She holds the blade at 15 degrees and makes ten strokes on each side. A dull knife slips more easily, so she says it is the more dangerous one."
+        }
+      ]
+    }
+  ],
+  "usage": {
+    "input_tokens_by_modality": [
+      {
+        "modality": "text",
+        "tokens": 280
+      }
+    ],
+    "total_input_tokens": 280,
+    "total_output_tokens": 2500,
+    "total_thought_tokens": 900,
+    "total_cached_tokens": 0,
+    "total_tool_use_tokens": 88000,
+    "total_tokens": 91680
+  }
+}
