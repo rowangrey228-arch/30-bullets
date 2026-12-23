@@ -1,9 +1,12 @@
 import { SiteError } from '../errors.js';
 
+// How a file can start. The last two are the "<" of a page that uses two bytes for every letter.
 const MARKS = [
   { bytes: [0xEF, 0xBB, 0xBF], name: 'utf-8' },
   { bytes: [0xFE, 0xFF], name: 'utf-16be' },
   { bytes: [0xFF, 0xFE], name: 'utf-16le' },
+  { bytes: [0x00, 0x3C], name: 'utf-16be' },
+  { bytes: [0x3C, 0x00], name: 'utf-16le' },
 ];
 
 // The letters and signs that the old Western alphabet has beyond plain English.
@@ -53,9 +56,12 @@ function decodeAs(name, bytes) {
   }
 }
 
-/** Russian or Chinese read as Western letters looks like "Ïðèâåò": word after word of nothing but accents. */
+/**
+ * Russian or Chinese read as Western letters looks like "Ïðèâåò": word after word of nothing but accents.
+ * Real Western pages have few of them, such as a list of all accented letters in a script.
+ */
 function isNonsense(text) {
   const oldJapanese = text.includes('\x1B$');
   const runs = (text.match(WESTERN_SIGNS) ?? []).filter((run) => new Set(run).size > 2);
-  return oldJapanese || runs.length >= 20;
+  return oldJapanese || runs.join('').length >= 200;
 }

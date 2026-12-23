@@ -28,11 +28,15 @@ test('a mark at the start of the file beats everything else', () => {
   assert.equal(decodeText(joined(bytes(0xEF, 0xBB, 0xBF), Buffer.from('蜂')), 'text/html; charset=windows-1251'), '蜂');
   assert.equal(decodeText(joined(bytes(0xFF, 0xFE), Buffer.from('蜂蜜', 'utf16le'))), '蜂蜜');
   assert.equal(decodeText(joined(bytes(0xFE, 0xFF), Buffer.from('蜂蜜', 'utf16le').swap16())), '蜂蜜');
+  // Pages in two-byte letters are known by their first "<", even without a mark.
+  const page = '<html><title>蜂蜜</title>';
+  assert.equal(decodeText(Buffer.from(page, 'utf16le'), 'text/html; charset=iso-8859-1'), page);
+  assert.equal(decodeText(Buffer.from(page, 'utf16le').swap16()), page);
 });
 
 test('a page that hides its alphabet is refused, not guessed', () => {
   // "Пчелы летают над полем" (bees fly over the field) in windows-1251, and "蜂は花を好む" in EUC-JP.
-  const russian = Buffer.from('cff7e5ebfb20ebe5f2e0fef220ede0e420efeeebe5ec20'.repeat(12), 'hex');
+  const russian = Buffer.from('cff7e5ebfb20ebe5f2e0fef220ede0e420efeeebe5ec20'.repeat(20), 'hex');
   const japanese = Buffer.from('cbaaa4cfb2d6a4f2b9a5a4e020'.repeat(30), 'hex');
   for (const text of [russian, japanese, Buffer.from('\x1B$BK*$O2V$r9%$`\x1B(B'.repeat(5), 'latin1')]) {
     assert.throws(() => decodeText(text), { code: 'no_text' });
@@ -43,6 +47,8 @@ test('a page that hides its alphabet is refused, not guessed', () => {
   // Western texts with many accents and signs are fine.
   const french = Buffer.from('« Où étaient-ils ? » … — ¡¿Él?! ÀÉÈ ———— ····· “É” '.normalize(), 'latin1');
   assert.ok(decodeText(Buffer.concat(Array(50).fill(french))));
+  const everyAccent = 'ÀÁÂÃÄÅÇÈÉÊËÌÍÎÏÑÒÓÔÕÖØÙÚÛÜÝàáâãäåçèéêëìíîïñòóôõöøùúûüýÿ';
+  assert.ok(decodeText(Buffer.from(`<script>const accents = '${everyAccent}', plain = '…';</script><p>Voilà.</p>`, 'latin1')));
 });
 
 test('the alphabet survives the whole way from the site to the text', async () => {
