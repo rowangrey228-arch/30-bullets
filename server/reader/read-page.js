@@ -1,5 +1,6 @@
 import { SiteError } from '../errors.js';
 import { amountOf } from './amounts.js';
+import { isElsewhere } from './elsewhere.js';
 import { toText } from './html-to-text.js';
 import { findNextPage } from './next-page.js';
 import { openPage } from './open-page.js';
@@ -47,10 +48,12 @@ export function readPage({ html, status, url: address, askedUrl, seen = [], firs
   // Some pages show their text only after running scripts, but carry a full copy for search engines.
   const copy = /<\w+[^>]*>/.test(notes.body) ? toText(openPage(notes.body).body) : notes.body;
   const text = copy.length > picked.length * 1.3 ? copy : picked;
+  const titles = `${title}\n${heading}`;
   const wall = findWall({
-    text, wholePage, html, title: `${title}\n${heading}`, isOneArticle, asksPassword, asksEmail, url, askedUrl: new URL(askedUrl), number,
+    text, wholePage, html, title: titles, isOneArticle, asksPassword, asksEmail, url, askedUrl: new URL(askedUrl), number,
   });
   if (wall) throw new SiteError(wall);
+  if (number === 1 && isElsewhere(seen, { title: titles, isArticle: isOneArticle })) throw new SiteError('broken_link');
   return { title, ...byline, text, nextPage };
 }
 
