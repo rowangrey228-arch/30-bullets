@@ -42,11 +42,15 @@ const float TOPS = 1.25;       // and how much falls on top of them
 const float SILVER = 0.62;     // how bright the mist is at the top of the deck,
 const float FALLS = 1.66;      // and how quickly it gets darker on the way down
 const vec2 HAZE_REACH = vec2(0.02, 0.25);   // how thick the air is above the deck, and below it
+const int LOOKS = 8;           // so many looks a ray takes at the mist around the camera
 const float FARTHEST = 70.0;
 const float SHORTEST = 0.080;  // the first step of a ray
 const float LONGER = 0.038;    // how much longer the steps get on the way
 const float ON_THE_WAY = 0.85; // the part of its steps that a ray may use to get through the air. The rest is for clouds.
 const float THIN = 0.10;       // anything thinner is mist, and has no edge that a ray would have to look for
+
+// Where a ray stops, nothing is left to see. Even a hundredth of the moon would shine through as a ghost.
+float nothingLeft(float shows) { return max(shows - 0.01, 0.0) / 0.99; }
 
 vec3 inBlock(vec3 p) {
   float away = max(block.x - p.z, 0.0);
@@ -109,10 +113,26 @@ vec3 lightAt(vec3 p, vec3 ray, float t, float blur, vec3 onward, float open) {
   float sky = textureLod(lit, inBlock(p + ray * 0.25), 0.0).g;
   float swells = deckAt(p, 3.0).a;
   vec3 here = sunlight * (straight.x + straight.y) + bluer(0.4) * straight.z + SKYLIGHT * mix(shadeLow, shadeHigh, sky * sky);
-  here *= mix(FOLDS, TOPS, open) * mix(0.8, 1.2, swells);
-  // Once the camera is in the deck, everything close to it is mist.
-  float mist = (1.0 - smoothstep(TOP - 0.15, TOP + 0.25, eye.y)) * (1.0 - smoothstep(1.4, 2.8, t));
-  return mix(here, inTheMist(p, ray, swells), mist);
+  return here * mix(FOLDS, TOPS, open) * mix(0.8, 1.2, swells);
+}
+
+// The mist around the camera, up to where the clouds are firm again: the light it sends, and how much of what is
+// behind it still shows. It is so even that a few looks are enough. They are at the same places in every frame
+// and for every pixel, so nothing in the mist can flicker.
+vec4 mistAround(vec3 ray) {
+  vec4 mist = vec4(0.0, 0.0, 0.0, 1.0);
+  if (arriving() == 0.0) return mist;
+  float before = 0.0;
+  for (int i = 1; i <= LOOKS; i++) {
+    float t = CLOSE * pow(float(i) / float(LOOKS), 1.5);   // close together at first, because there most of the mist is seen
+    vec3 p = eye + ray * 0.5 * (before + t);
+    float shows = exp(-THICKNESS * mistAt(p) * (t - before));
+    mist.rgb += mist.a * (1.0 - shows) * inTheMist(p, ray, deckAt(p, 3.0).a);
+    mist.a *= shows;
+    before = t;
+  }
+  mist.a = nothingLeft(mist.a);
+  return mist;
 }
 
 // The steps of a ray get longer with the distance. `n` counts them, also in parts.
@@ -123,10 +143,12 @@ void main() {
   vec2 screen = ((gl_FragCoord.xy + nudge) / pixels) * 2.0 - 1.0;
   vec3 ray = normalize(look * vec3(screen * lens, 1.0));
 
-  float start = 0.0, end = FARTHEST;
+  // Firm clouds only begin behind the mist, and only where something shows through it. From below nobody ever sees them.
+  vec4 mist = mistAround(ray);
+  float start = 0.5 * CLOSE * arriving(), end = mist.a > 0.0 && eye.y > UNDERSIDE ? FARTHEST : 0.0;
   if (eye.y > ROOF) {
     if (ray.y >= 0.0) end = 0.0;
-    else start = (ROOF - eye.y) / ray.y;
+    else start = max(start, (ROOF - eye.y) / ray.y);
   } else if (ray.y > 0.0) end = min(end, (ROOF - eye.y) / ray.y);
   if (ray.y < 0.0) end = min(end, (FLOOR - eye.y) / ray.y);
 
@@ -197,9 +219,11 @@ void main() {
     reach /= seen;
     color = throughAir(color, 1.0 - shows, reach, ray);
   }
-  // Where the ray stopped, nothing is left to see. Even a hundredth of the moon would shine through as a ghost.
-  shows = max(shows - 0.01, 0.0) / 0.99;
+  shows = nothingLeft(shows);
   if (!passed) front = vec4(color, shows);
   light = vec4(color, shows);
+  // The mist lies in front of all that.
+  front = vec4(mist.rgb + mist.a * front.rgb, mist.a * front.a);
+  light = vec4(mist.rgb + mist.a * light.rgb, mist.a * light.a);
   distance_ = vec4(solid > 0.003 ? solidAt / solid : FARTHEST, 0.0, 0.0, 1.0);
 }
