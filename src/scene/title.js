@@ -8,6 +8,7 @@ import { drawLetters } from './letters.js';
 import { LENS } from './placing.js';
 
 const AWAY = 9;               // how far in front of the camera it hangs
+const FONTS_WAIT = 4000;      // milliseconds
 // The room for the name, as a share of the screen, and where its feet are, from the top.
 const WIDE = { width: 0.56, height: 0.145, foot: 0.405 };
 const TALL = { width: 0.72, height: 0.22, foot: 0.335 };
@@ -29,10 +30,10 @@ export class Title {
     };
   }
 
-  /** The font of the short line has to be there before it can be drawn. */
+  /** Waits for the fonts of both. If one is missing or takes too long, the next one on its list is drawn. */
   prepare() {
-    const { text, font } = this.styleOfLine();
-    return document.fonts.load(font.replace('SIZE', '100px'), text);
+    const fonts = [this.name, this.styleOfLine()].map(({ text, font }) => document.fonts.load(font.replace('SIZE', '100px'), text));
+    return Promise.race([Promise.allSettled(fonts), new Promise((goOn) => { setTimeout(goOn, FONTS_WAIT); })]);
   }
 
   styleOfLine() {

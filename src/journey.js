@@ -6,42 +6,43 @@ import { startZoom, TOOL_READY } from './zoom.js';
 
 const TITLE_GONE = [0.03, 0.17];        // from where to where the words over the sky fade out
 const TOOL_HERE = [0.76, TOOL_READY];   // and the tool fades in
+const PATIENCE = 12;                    // seconds to wait for the file of the 3D scene. Then the page does without it
 
 const page = document.documentElement;
 const find = (id) => document.getElementById(id);
 
-/** `onFail` is called when the 3D stops working, now or later. */
+/** `onFail` is called when the 3D doesn't come or stops working, now or later. */
 export async function startJourney({ onFail }) {
   const zoom = startZoom();
   const canvas = find('scene');
   const title = find('title-card');
   const tool = find('tool');
   let scene = null;
+  let failed = false;
   showPage(0);
 
   const fail = (error) => {
+    if (failed) return;
+    failed = true;
     console.warn('The 3D background stopped.', error);
     zoom.stop();
-    scene = null;
     canvas.classList.remove('ready');
     title.classList.remove('away', 'in-3d');
     tool.classList.remove('away');
     onFail();
   };
+  canvas.addEventListener('webglcontextlost', () => fail('The graphics card was taken away.'));
 
   const speed = watchSpeed(device.pinned
     ? { start: levels.findIndex(({ name }) => name === device.pinned) }
     : guessLevel(device.card, device.isPhone));
   try {
-    const [{ startScene }, titleStyle] = await Promise.all([
-      import('./scene/index.js'),
-      styleOf(title.querySelector('h1')),
-    ]);
-    scene = await startScene(canvas, { level: levels[speed.level], titleStyle });
+    const { startScene } = await inTime(import('./scene/index.js'), PATIENCE);
+    scene = await startScene(canvas, { level: levels[speed.level], titleStyle: styleOf(title.querySelector('h1')) });
   } catch (error) {
     return fail(error);
   }
-  canvas.addEventListener('webglcontextlost', () => fail('The graphics card was taken away.'));
+  if (failed) return;
   title.style.setProperty('--title-top', scene.titleTop);
   title.classList.add('in-3d');
   fitToKeyboard(tool);
@@ -59,7 +60,7 @@ export async function startJourney({ onFail }) {
   window.addEventListener('pageshow', (event) => { if (event.persisted) zoom.reset(); });
 
   function frame(now) {
-    if (!scene) return;
+    if (failed) return;
     const ms = now - before;
     const seconds = Math.min(ms / 1000, 0.25);
     before = now;
@@ -132,13 +133,18 @@ function followCursor() {
   return cursor;
 }
 
-/** What the 3D title needs to know about the title of the page, once its font has arrived. */
-async function styleOf(heading) {
+/** Waits for something, but gives up after some seconds. */
+function inTime(promise, seconds) {
+  const giveUp = new Promise((_, fail) => {
+    setTimeout(() => fail(new Error(`Nothing came in ${seconds} seconds.`)), seconds * 1000);
+  });
+  return Promise.race([promise, giveUp]);
+}
+
+/** What the 3D title needs to know about the title of the page. */
+function styleOf(heading) {
   const { fontFamily, fontWeight } = getComputedStyle(heading);
-  const text = heading.textContent.toUpperCase();
-  const font = `${fontWeight} SIZE ${fontFamily}`;
-  await document.fonts.load(font.replace('SIZE', '100px'), text);
-  return { text, font };
+  return { text: heading.textContent.toUpperCase(), font: `${fontWeight} SIZE ${fontFamily}` };
 }
 
 /** On a phone, the keyboard covers half the screen. The tool moves into the half that is left. */
