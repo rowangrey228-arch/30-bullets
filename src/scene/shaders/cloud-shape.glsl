@@ -1,50 +1,50 @@
 // Where there is cloud. The light in clouds.glsl only asks these two questions:
 //   cloudAt      how much cloud is at a point, from 0 (clear air) to 1 (the thickest part)
 //   clearAround  how far one can go from a point without meeting a cloud
-uniform sampler3D shapes;
+uniform sampler3D mass;     // the big shapes
+uniform sampler3D shapes;   // the billows on them
+uniform sampler3D fine;     // and the finest detail
 uniform vec3 path;          // where the way down starts (x and z), and how wide it is
-uniform vec4 towers[3];     // tall clouds: x, z, height and width
 
 const float ROOF = 4.6;     // nothing is higher than this
 const float FLOOR = -4.2;   // and nothing lower than this
-const float MAP_SIZE = 30.0;
-const float TILE = 4.2;
-const float ROUGH = 0.62;   // the billows change the big shape by at most this much
+const float SEA = 24.0;     // the big shapes repeat after this distance
+const float TILE = 2.9;     // the billows after this one
+const float FINE = 0.46;    // and the finest detail after this one
+const float ROUGH = 0.34;   // the billows change the big shape by at most this much
 
-// How deep a point is inside the big shape, without billows. Negative means outside.
-float bigShape(vec3 p, float blur) {
-  vec2 at = p.xz + drift;
-  vec4 m = textureLod(map, at / MAP_SIZE, blur);
-  float roof = mix(-0.6, 0.55 + m.r * 1.5, smoothstep(0.34, 0.56, m.g));
-  for (int i = 0; i < 3; i++) {
-    vec2 off = (p.xz - towers[i].xy) / towers[i].w;
-    roof = max(roof, towers[i].z * (1.0 - dot(off, off) * (0.55 + 0.9 * m.r)));
-  }
-  float layer = min(roof - p.y, p.y + 0.15);
-  // Below the layer hang loose clouds, fewer and fewer on the way down.
-  float under = textureLod(map, (at.yx + p.y * vec2(0.9, -0.5)) / 9.0, blur + 1.0).r;
-  float loose = min((under - 0.62) * 1.5 + p.y * 0.12, 0.3 - p.y);
-  float depth = max(layer, loose);
-  // The way down: thinner air with clouds on both sides.
+// How deep a point is inside the big shapes, how much they billow and how thick they are.
+vec4 massAt(vec3 p, float blur) {
+  vec4 m = textureLod(mass, vec3((p.xz + drift) / SEA, (p.y - FLOOR) / (ROOF - FLOOR)), max(blur - 3.0, 0.0));
   float side = length((p.xz - path.xy - vec2(0.0, p.y * SLOPE)) * vec2(1.0, 0.7));
-  return min(depth, mix(9.0, side - path.z, smoothstep(2.6, 1.8, p.y)));
+  m.r = min(m.r, side - path.z - smoothstep(1.0, 2.4, p.y) * 1.6);
+  return m;
 }
 
 float clearAround(vec3 p) {
-  return max(-bigShape(p, 0.0) - ROUGH, 0.0) * 0.7;
+  return max(-massAt(p, 0.0).r - ROUGH, 0.0) * 0.8;
 }
 
 float cloudAt(vec3 p, float blur, int detail) {
-  float depth = bigShape(p, blur);
+  vec4 m = massAt(p, blur);
+  float depth = m.r;
   if (depth < -ROUGH) return 0.0;
+  float soft = 0.25;
   if (detail > 0) {
-    vec3 q = vec3(p.x + drift.x, p.y, p.z + drift.y) / TILE;
-    vec3 n = textureLod(shapes, q, blur).rgb;
-    depth += (n.r * 0.62 + n.g * 0.30 + n.b * 0.16 - 0.62) * 0.85;
+    vec3 q = vec3(p.x + drift.x, p.y * 1.25, p.z + drift.y);
+    vec4 n = textureLod(shapes, q / TILE, blur);
+    float lumps = mix(n.g, n.r, m.g);
+    depth += (lumps - 0.42) * 0.60;
+    soft = mix(0.20, 0.03, smoothstep(0.25, 0.60, lumps));
     if (detail > 1 && depth > -0.12) {
-      vec3 f = textureLod(shapes, q.zxy * 4.7 + 0.37, blur + 1.0).rgb;
-      depth += (f.r * 0.6 + f.g * 0.32 + f.b * 0.22 - 0.62) * 0.24;
+      vec4 f = textureLod(fine, (q.zxy + (n.bar - 0.5) * 0.12) / FINE, blur + 1.6);
+      depth += (mix(f.g, f.r, m.g) - 0.45) * 0.17;
+      float near = smoothstep(2.4, 0.8, distance(p, eye));
+      if (near > 0.0 && depth > -0.04) {
+        vec4 g = textureLod(fine, (q.yzx + (f.bar - 0.5) * 0.02) / 0.087, 0.0);
+        depth += (mix(g.g, g.r, m.g) - 0.45) * 0.04 * near;
+      }
     }
   }
-  return smoothstep(0.0, 0.25, depth);
+  return smoothstep(0.0, soft, depth) * m.b;
 }
