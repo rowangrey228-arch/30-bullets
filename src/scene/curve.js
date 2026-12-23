@@ -26,9 +26,8 @@ export function curveThrough(points) {
     const width = end - start;
     const t = Math.min(Math.max((at - start) / width, 0), 1);
     return from.map((value, n) => (
-      value * (1 + 2 * t) * (1 - t) ** 2
+      value + (to[n] - value) * t ** 2 * (3 - 2 * t)
       + slopes[i][n] * width * t * (1 - t) ** 2
-      + to[n] * t ** 2 * (3 - 2 * t)
       + slopes[i + 1][n] * width * t ** 2 * (t - 1)
     ));
   };

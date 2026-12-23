@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { DataUtils } from 'three';
 import { cameraAt } from '../../src/scene/camera.js';
 import { lightFor } from '../../src/scene/colors.js';
-import { makeSky } from '../../src/scene/sky.js';
+import { paintSkyColors } from '../../src/scene/sky-colors.js';
 
 const read = (name) => readFileSync(new URL(`../../src/scene/shaders/${name}.glsl`, import.meta.url), 'utf8');
 
@@ -38,8 +38,8 @@ test('more light is never darker, and bright white keeps its detail', () => {
   assert.ok(shown(100) < 1.005);
 });
 
-test('the sky is blue, with only a breath of warmth at the horizon', () => {
-  const { sky: { value: { image: { data, width, height } } } } = makeSky();
+test('the night sky is dark and cold, and darkest at the top', () => {
+  const { image: { data, width, height } } = paintSkyColors();
   for (let y = 0; y < height; y += 1) {
     let before = Infinity;
     for (let x = 0; x < width; x += 1) {
@@ -47,10 +47,8 @@ test('the sky is blue, with only a breath of warmth at the horizon', () => {
       const at = (y * width + x) * 4;
       const [r, g, b] = onScreen([0, 1, 2].map((part) => DataUtils.fromHalfFloat(data[at + part])));
       const where = `${degrees.toFixed(1)} degrees up: ${[r, g, b].map(Math.round)}`;
-      // Pink has less green than red. Orange and yellow have much less blue than red.
-      assert.ok(r <= g + 3, `no pink, ${where}`);
-      assert.ok(r - b < 13, `no orange, ${where}`);
-      if (degrees > 2) assert.ok(b > g && g > r, `blue, ${where}`);
+      assert.ok(b > g && g > r, `cold, ${where}`);
+      assert.ok(b < 125, `dark, ${where}`);
       // It only gets darker on the way up, so there are no bands.
       const bright = 0.2126 * r + 0.7152 * g + 0.0722 * b;
       assert.ok(bright <= before + 0.05, `no bands, ${where}`);
@@ -59,21 +57,25 @@ test('the sky is blue, with only a breath of warmth at the horizon', () => {
   }
 });
 
-test('the day ends slowly on the way down, and stays blue', () => {
-  const names = ['sunlight', 'shadeHigh', 'shadeLow', 'below', 'belowClouds', 'haze'];
+test('on the way down the light changes evenly, and stays cold', () => {
+  const names = ['sunlight', 'shadeHigh', 'shadeLow', 'below', 'belowClouds', 'haze', 'dusk'];
   let before = null;
   for (let step = 0; step <= 100; step += 1) {
     const { colors } = cameraAt(step / 100);
     for (const name of names) {
       const [r, g, b] = onScreen(colors[name].toArray());
       const where = `${name} at ${step / 100}: ${[r, g, b].map(Math.round)}`;
-      assert.ok(r <= g + 1 || name === 'sunlight', `no pink or purple, ${where}`);
-      if (name !== 'sunlight') assert.ok(b >= g, `blue, ${where}`);
-      if (before) {
-        const change = before[name] - g;
-        assert.ok(change > -0.2 && change < 12, `no jump, ${where}`);
-      }
+      assert.ok(r <= g + 1 && g <= b + 1, `cold, never pink or purple, ${where}`);
+      if (before) assert.ok(Math.abs(before[name] - g) < 9, `no jump, ${where}`);
     }
     before = Object.fromEntries(names.map((name) => [name, onScreen(colors[name].toArray())[1]]));
+  }
+});
+
+test('below the clouds nothing of the night is left over the galaxy', () => {
+  for (let at = 0.75; at <= 1; at += 0.001) {
+    const { open, day } = cameraAt(at).colors;
+    assert.equal(open, 1, `open at ${at}`);
+    assert.equal(day, 0, `day at ${at}`);
   }
 });

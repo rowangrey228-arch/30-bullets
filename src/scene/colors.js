@@ -1,4 +1,4 @@
-// The light of the scene: the sun, the sky, and what they do to the clouds on
+// The light of the scene: the moon, the night sky, and what they do to the clouds on
 // the way down. The colors of the page itself are in settings.js.
 import { Vector3 } from 'three';
 import { curveThrough } from './curve.js';
@@ -19,135 +19,140 @@ export function lightFor(hex) {
   }));
 }
 
-// One sun for everything: from the right, a little behind the viewer, about 30 degrees high.
-export const sun = new Vector3(0.66, 0.52, 0.54).normalize();
-
-// The sky on a clear, cold afternoon: how many degrees above the horizon, and which color it has there.
-// Only the lowest few degrees have a breath of warmth. The scene shows it up to about 37 degrees, and never
-// the sun's side itself, only up to halfway between the two.
-export const skyAwayFromSun = [
-  [0, '#BCC9D3'], [0.7, '#B5C7D6'], [1.5, '#ABC2D7'], [3, '#99B8D5'], [5, '#83AAD0'],
-  [8, '#6998C8'], [12, '#5388BD'], [18, '#437AB4'], [26, '#376EAA'], [37, '#2E629E'], [90, '#235288'],
+// The night sky: how many degrees above the horizon, and which color it has there.
+// The air is thicker further down, so that the moonlight shows more in it.
+export const skyAwayFromMoon = [
+  [0, '#2B3A50'], [0.7, '#28374D'], [1.5, '#25344A'], [3, '#203046'], [5, '#1C2B41'],
+  [8, '#17263C'], [12, '#132136'], [18, '#0F1B2F'], [26, '#0C1728'], [37, '#0A1322'], [90, '#070D18'],
 ];
-export const skyNearSun = [
-  [0, '#DEDDD8'], [0.7, '#D7DCDF'], [1.5, '#CCDAE4'], [3, '#BED4E6'], [5, '#ADCBE3'],
-  [8, '#96BBDD'], [12, '#80ABD6'], [18, '#6B9ACC'], [26, '#5A8BC2'], [37, '#4A7CB6'], [90, '#35659D'],
+export const skyNearMoon = [
+  [0, '#3D4E66'], [0.7, '#3A4B63'], [1.5, '#364860'], [3, '#30425B'], [5, '#2A3C56'],
+  [8, '#23354F'], [12, '#1C2D47'], [18, '#16253C'], [26, '#111E33'], [37, '#0E192B'], [90, '#09111E'],
 ];
 
-// How the light changes on the way down, from day to the darkness of space.
-//   sunlight              what the lit side of a cloud gets
+// How the light changes on the way down, from the moonlit night to the darkness of space.
+//   sunlight              what the side of a cloud that faces the moon gets
 //   shadeHigh, shadeLow   what the shaded side gets from the sky, on top and in the folds
 //   haze                  the air in front of clouds further away
 //   below, belowClouds    what shows through the gaps, straight down, and the clouds deep down in it
-//   dusk                  the light along the horizon once the day is out of reach
+//   dusk                  the light along the horizon once the sky with the moon is out of reach
+//   glow                  the light of the air around the moon
 //   veil                  how thick the haze in the gaps is
-//   day                   1 while the day sky is in reach, 0 when it is gone
-//   open                  0 while the sky hides the stars, 1 when nothing does
+//   day                   1 while the sky with the moon is in reach, 0 when it is gone
+//   open                  0 while the sky hides the depth of space, 1 when nothing does
 const stages = [
   {
-    // Day, above the clouds and between their tops.
+    // Above the clouds and between their tops.
     at: 0,
-    sunlight: lamp('#FFF4E8', 1.32),
-    shadeHigh: lamp('#B9D0EC', 0.46),
-    shadeLow: lamp('#93AED2', 0.25),
-    haze: lightFor('#A9BFD1'),
-    below: lightFor('#26375A'),
-    belowClouds: lightFor('#7A8CA6'),
-    dusk: lightFor('#6F8FB4'),
-    veil: 0.6,
+    sunlight: lamp('#E6EEF9', 0.34),
+    shadeHigh: lamp('#A9C0E4', 0.085),
+    shadeLow: lamp('#7F9CC8', 0.034),
+    haze: lightFor('#28374E'),
+    below: lightFor('#080E19'),
+    belowClouds: lightFor('#54657F'),
+    dusk: lightFor('#1C2A3E'),
+    glow: lamp('#C3D2EA', 0.25),
+    veil: 0.5,
     day: 1,
     open: 0,
   },
   {
     at: 0.22,
-    sunlight: lamp('#FFF4E8', 1.28),
-    shadeHigh: lamp('#B9D0EC', 0.44),
-    shadeLow: lamp('#93AED2', 0.23),
-    haze: lightFor('#9BB3C9'),
-    below: lightFor('#223252'),
-    belowClouds: lightFor('#6D809B'),
-    dusk: lightFor('#6485AC'),
-    veil: 0.6,
+    sunlight: lamp('#E6EEF9', 0.33),
+    shadeHigh: lamp('#A9C0E4', 0.09),
+    shadeLow: lamp('#7F9CC8', 0.036),
+    haze: lightFor('#25344B'),
+    below: lightFor('#080D18'),
+    belowClouds: lightFor('#506179'),
+    dusk: lightFor('#1B283C'),
+    glow: lamp('#C3D2EA', 0.25),
+    veil: 0.5,
     day: 1,
     open: 0,
   },
   {
-    // Inside the clouds the sun grows weaker.
+    // Inside the clouds the eye gets used to the dark, so that the weaker light still shows their shapes.
     at: 0.34,
-    sunlight: lamp('#FAF3EE', 1.05),
-    shadeHigh: lamp('#AAC6EA', 0.36),
-    shadeLow: lamp('#84A1CB', 0.18),
-    haze: lightFor('#7D98B7'),
-    below: lightFor('#1B2946'),
-    belowClouds: lightFor('#4E6382'),
-    dusk: lightFor('#4F719C'),
-    veil: 0.55,
+    sunlight: lamp('#DEE8F7', 0.32),
+    shadeHigh: lamp('#9FB8DE', 0.10),
+    shadeLow: lamp('#7593C0', 0.040),
+    haze: lightFor('#22304A'),
+    below: lightFor('#070C16'),
+    belowClouds: lightFor('#44546C'),
+    dusk: lightFor('#1A2740'),
+    glow: lamp('#C3D2EA', 0.22),
+    veil: 0.45,
     day: 0.75,
     open: 0,
   },
   {
-    // Below them: the blue of dusk.
+    // Below them only a little of the moonlight is left.
     at: 0.45,
-    sunlight: lamp('#D3E0F6', 0.62),
-    shadeHigh: lamp('#8FB0E0', 0.25),
-    shadeLow: lamp('#6A8ABF', 0.11),
-    haze: lightFor('#4A648E'),
-    below: lightFor('#121C33'),
-    belowClouds: lightFor('#2D4061'),
-    dusk: lightFor('#34507D'),
-    veil: 0.45,
+    sunlight: lamp('#CFDDF3', 0.26),
+    shadeHigh: lamp('#8FAAD6', 0.090),
+    shadeLow: lamp('#6A88B6', 0.036),
+    haze: lightFor('#1C2A43'),
+    below: lightFor('#060B14'),
+    belowClouds: lightFor('#36455C'),
+    dusk: lightFor('#182439'),
+    glow: lamp('#C3D2EA', 0.06),
+    veil: 0.35,
     day: 0.15,
     open: 0,
   },
   {
     at: 0.55,
-    sunlight: lamp('#A9C1EE', 0.27),
-    shadeHigh: lamp('#6E90CB', 0.13),
-    shadeLow: lamp('#4E6DA8', 0.055),
-    haze: lightFor('#263B63'),
-    below: lightFor('#0B1223'),
-    belowClouds: lightFor('#18243E'),
-    dusk: lightFor('#1E3156'),
-    veil: 0.3,
+    sunlight: lamp('#B7C9EA', 0.15),
+    shadeHigh: lamp('#7590BF', 0.055),
+    shadeLow: lamp('#54709F', 0.022),
+    haze: lightFor('#142033'),
+    below: lightFor('#050911'),
+    belowClouds: lightFor('#28364B'),
+    dusk: lightFor('#111B2C'),
+    glow: lamp('#C3D2EA', 0.001),
+    veil: 0.25,
     day: 0,
     open: 0,
   },
   {
-    // Indigo, with the first stars.
+    // Nearly black, with the first stars between the last clouds.
     at: 0.65,
-    sunlight: lamp('#8C9EDC', 0.09),
-    shadeHigh: lamp('#5C6CB0', 0.05),
-    shadeLow: lamp('#424F8A', 0.022),
-    haze: lightFor('#11192F'),
-    below: lightFor('#070B16'),
-    belowClouds: lightFor('#0C1222'),
-    dusk: lightFor('#0F172B'),
+    sunlight: lamp('#9DB0DA', 0.06),
+    shadeHigh: lamp('#6079AA', 0.024),
+    shadeLow: lamp('#46608E', 0.010),
+    haze: lightFor('#0C131F'),
+    below: lightFor('#04070C'),
+    belowClouds: lightFor('#18212F'),
+    dusk: lightFor('#0A111C'),
+    glow: lamp('#C3D2EA', 0.001),
     veil: 0.1,
     day: 0,
-    open: 0.45,
+    open: 0.5,
   },
   {
     at: 0.75,
-    sunlight: lamp('#7E8CD0', 0.03),
-    shadeHigh: lamp('#4A5AA6', 0.017),
-    shadeLow: lamp('#34437F', 0.008),
-    haze: lightFor('#080B15'),
-    below: lightFor('#05070E'),
-    belowClouds: lightFor('#070A13'),
-    dusk: lightFor('#070A14'),
+    sunlight: lamp('#8696C6', 0.02),
+    shadeHigh: lamp('#4C6296', 0.007),
+    shadeLow: lamp('#364C7A', 0.003),
+    haze: lightFor('#06090F'),
+    below: lightFor('#04060A'),
+    belowClouds: lightFor('#0B101A'),
+    dusk: lightFor('#06080E'),
+    glow: lamp('#C3D2EA', 0.001),
     veil: 0,
     day: 0,
     open: 1,
   },
   {
     at: 0.84,
-    sunlight: lamp('#7E8CD0', 0.01),
-    shadeHigh: lamp('#4A5AA6', 0.005),
-    shadeLow: lamp('#34437F', 0.0025),
+    sunlight: lamp('#8696C6', 0.006),
+    shadeHigh: lamp('#4C6296', 0.002),
+    shadeLow: lamp('#364C7A', 0.001),
     haze: lightFor('#05060B'),
     below: lightFor('#05060B'),
     belowClouds: lightFor('#05060B'),
     dusk: lightFor('#05060B'),
+    glow: lamp('#C3D2EA', 0.001),
     veil: 0,
     day: 0,
     open: 1,
