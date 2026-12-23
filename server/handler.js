@@ -28,7 +28,7 @@ export function createHandler({ read = readSource, write = writeSummary, limits 
       return streamLines(request.signal, async (send, signal) => {
         const onStage = (stage) => send({ type: 'stage', stage });
         onStage('reading');
-        const source = file ? fromChosenFile(input, file) : await read(input, { onStage, signal });
+        const source = file ? fromChosenFile(input, file) : await read(input, { signal });
         const left = await visitor.takeSummary();
         try {
           const summary = await write(source, { onStage, signal });

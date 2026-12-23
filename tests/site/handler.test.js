@@ -35,12 +35,12 @@ function site({ read = async () => source, write = async () => summary } = {}) {
 
 test('a summary arrives with its stages, source and how many are left', async () => {
   const ask = site({
-    read: async (input, { onStage }) => { onStage('watching'); return source; },
+    read: async () => source,
     write: async (given, { onStage }) => { onStage('writing'); assert.equal(given.text, source.text); return summary; },
   });
   const { status, lines } = await ask({ input: 'https://example.com/a' });
   assert.equal(status, 200);
-  assert.deepEqual(lines.slice(0, -1).map((line) => line.stage), ['reading', 'watching', 'writing']);
+  assert.deepEqual(lines.slice(0, -1).map((line) => line.stage), ['reading', 'writing']);
   assert.deepEqual(lines.at(-1), {
     type: 'result',
     ...summary,

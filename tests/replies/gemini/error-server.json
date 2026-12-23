@@ -1,7 +1,0 @@
-{
-  "http": 500,
-  "error": {
-    "code": "api_error",
-    "message": "An unexpected error occurred on the server."
-  }
-}

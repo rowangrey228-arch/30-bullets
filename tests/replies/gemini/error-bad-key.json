@@ -1,7 +1,0 @@
-{
-  "http": 401,
-  "error": {
-    "code": "authentication",
-    "message": "API key not valid. Please pass a valid API key."
-  }
-}

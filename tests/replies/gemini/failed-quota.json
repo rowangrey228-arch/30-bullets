@@ -1,9 +1,0 @@
-{
-  "status": "failed",
-  "errors": [
-    {
-      "code": "RESOURCE_EXHAUSTED",
-      "message": "You exceeded your current quota, please check your plan and billing details."
-    }
-  ]
-}

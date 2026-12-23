@@ -1,9 +1,0 @@
-{
-  "status": "failed",
-  "errors": [
-    {
-      "code": "PERMISSION_DENIED",
-      "message": "The caller does not have permission"
-    }
-  ]
-}

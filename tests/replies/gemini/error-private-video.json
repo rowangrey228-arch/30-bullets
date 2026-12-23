@@ -1,7 +1,0 @@
-{
-  "http": 403,
-  "error": {
-    "code": "permission_denied",
-    "message": "The caller does not have permission"
-  }
-}

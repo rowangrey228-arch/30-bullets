@@ -1,10 +1,9 @@
 // The nine tests from part 4 of BUILD.md, in a real browser and with real pages from the internet.
 // Run `npm run build` first, then: node tests/live/nine.js [folder for screenshots]
 //
-// Claude and Gemini are stand-ins that send saved answers, because the real ones need keys and
-// cost money. Everything else is real. The answers in tests/replies/claude/live/ were written by
-// Claude from the same sources, following SUMMARIZER.md. The notes on the video were written from
-// the speech's transcript, following the instructions in server/reader/watch-video.js.
+// Claude is a stand-in that sends saved answers, because the real one needs a key and costs money.
+// Everything else is real. The answers in tests/replies/claude/live/ were written by Claude from
+// the same sources, following SUMMARIZER.md.
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -15,7 +14,6 @@ import { createLimits } from '../../server/limits.js';
 import { readSource } from '../../server/reader/index.js';
 import settings from '../../settings.js';
 import { startFakeClaude } from '../helpers/fake-claude.js';
-import { startFakeGemini } from '../helpers/fake-gemini.js';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const { words } = settings;
@@ -28,10 +26,8 @@ if (folder) mkdirSync(folder, { recursive: true });
 // Some networks only let programs out through a proxy.
 const dispatcher = process.env.HTTPS_PROXY ? new ProxyAgent(process.env.HTTPS_PROXY) : undefined;
 const claude = await startFakeClaude();
-const gemini = await startFakeGemini();
-Object.assign(process.env, {
-  CLAUDE_API_URL: claude.url, ANTHROPIC_API_KEY: 'test-key', GEMINI_API_URL: gemini.url, GEMINI_API_KEY: 'test-key',
-});
+process.env.CLAUDE_API_URL = claude.url;
+process.env.ANTHROPIC_API_KEY = 'test-key';
 const site = await startSite({
   handle: createHandler({
     read: (input, options) => readSource(input, { ...options, dispatcher }),
@@ -87,13 +83,8 @@ const tests = [
     shown: words.pastedText,
     reached: ['Saltmarsh Hall', '97 for Plan B', 'The slides are at the library'],
   },
-  {
-    name: '6. A YouTube link',
-    input: 'https://youtu.be/WZyRbnpGyzQ?si=abc',
-    reply: 'live/video',
-    source: 'https://www.youtube.com/watch?v=WZyRbnpGyzQ',
-    reached: ['50,000 years', 'William Bradford', 'George Mallory'],
-  },
+  // The owner decided not to use YouTube, so the site asks for the text instead.
+  { name: '6. A YouTube link', input: 'https://youtu.be/WZyRbnpGyzQ?si=abc', problem: words.errors.blocked },
   {
     name: '7. A 3-sentence text',
     input: pasted('three-sentences'),
@@ -157,6 +148,6 @@ for (const test of tests) {
 }
 
 await browser.close();
-await Promise.all([site, claude, gemini, dispatcher].map((each) => each?.close()));
+await Promise.all([site, claude, dispatcher].map((each) => each?.close()));
 console.log(failed ? `\n${failed} failed` : '\nAll passed');
 process.exitCode = failed ? 1 : 0;

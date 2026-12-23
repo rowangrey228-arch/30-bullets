@@ -5,15 +5,15 @@ import { findStoryAddress } from './google-news.js';
 import { plainAddress } from './plain-address.js';
 import { readAnswer } from './read-answer.js';
 import { startVisit } from './safe-fetch.js';
-import { watchVideo } from './watch-video.js';
-import { isYouTube, toVideoAddress } from './youtube-link.js';
 
 const MOST_STEPS = 10;
+// It turns hosted servers away, so there is no point in trying.
+const YOUTUBE = /(?:^|\.)(?:youtube(?:-nocookie)?\.com|youtu\.be)$/;
 // Storage services give out addresses that only work for a few minutes.
 const IS_TEMPORARY = /[?&](?:X-Amz-Signature|X-Goog-Signature|AWSAccessKeyId|Signature|Expires|sig)=/i;
 
 /** Follows a link to the real page behind it, and reads that page by its own type. */
-export async function readLink(link, { isGuess, onStage, signal, dispatcher }) {
+export async function readLink(link, { isGuess, signal, dispatcher }) {
   const visit = startVisit({ signal, dispatcher });
   const seen = [];
   let askedUrl = null;
@@ -22,7 +22,7 @@ export async function readLink(link, { isGuess, onStage, signal, dispatcher }) {
   for (let step = 0; step <= MOST_STEPS; step += 1) {
     url = unwrapGoogle(url);
     askedUrl ??= url.href;
-    if (isYouTube(url)) return watchVideo(toVideoAddress(url), { onStage, signal });
+    if (YOUTUBE.test(url.hostname)) throw new SiteError('blocked');
     if (isGoogleNews(url)) {
       url = await findStoryAddress(url, visit);
       askedUrl = url.href;

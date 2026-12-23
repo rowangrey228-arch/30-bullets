@@ -21,7 +21,7 @@ export default {
   siteName: '30 Bullets',
 
   // The one short line under the name.
-  tagline: 'Long reads and videos, in 30 clear points.',
+  tagline: 'Long reads, in 30 clear points.',
 
   // One sentence for Google results and link previews.
   description: 'Paste text or a link and get its real information in 30 bullet points.',
@@ -38,7 +38,7 @@ export default {
     intro: 'Paste text or a link. You get what it says in 30 bullet points.',
 
     // Inside the empty box.
-    placeholder: 'An article, a Wikipedia page, a PDF, a YouTube video, a Google link, or plain text',
+    placeholder: 'An article, a Wikipedia page, a PDF, a Google link, or plain text',
 
     // Read out to blind visitors as the name of the box.
     boxLabel: 'Text or link',
@@ -51,7 +51,6 @@ export default {
 
     // Shown while the visitor waits.
     reading: 'Reading it now',
-    watching: 'Watching the video. This can take a few minutes',
     writing: 'Writing your 30 points',
     checking: 'Checking the count',
     stop: 'Stop',
@@ -88,11 +87,6 @@ export default {
       scanned_pdf: 'That PDF is made of pictures, so it has no text to read. Paste the text instead.',
       locked_pdf: 'That PDF is locked with a password. Paste the text instead.',
       broken_pdf: 'That PDF can\'t be opened. Paste the text instead.',
-      not_a_video: 'That is a channel or a playlist. Paste the link to one video.',
-      video_unreadable: 'That video can\'t be watched from here. It may be private, unlisted or removed. Paste its transcript instead.',
-      video_too_long: 'That video took too long to watch. Paste its transcript instead.',
-      video_busy: 'Video links have reached their limit for now. Try later, or paste the transcript.',
-      video_off: 'YouTube links aren\'t switched on yet. Paste the video\'s transcript instead.',
       visitor_limit: 'You\'ve used all {limit} summaries for today. Come back tomorrow.',
       site_limit: 'This site has done all its summaries for today. Come back tomorrow.',
       too_many_tries: 'That\'s a lot of tries for one day. Come back tomorrow.',
@@ -118,9 +112,6 @@ export default {
     // How hard Claude thinks first: 'low', 'medium' or 'high'.
     // Higher is slower and costs more.
     effort: 'medium',
-
-    // Which Google model watches YouTube videos.
-    geminiModel: 'gemini-helium',
 
     // How many summaries one visitor can make in a day.
     perVisitorPerDay: 10,

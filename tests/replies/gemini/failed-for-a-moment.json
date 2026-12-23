@@ -1,9 +1,0 @@
-{
-  "status": "failed",
-  "errors": [
-    {
-      "code": "UNAVAILABLE",
-      "message": "The model is overloaded. Please try again later."
-    }
-  ]
-}

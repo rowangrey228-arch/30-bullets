@@ -4,7 +4,7 @@ What was decided while building this site, and why. Newest at the bottom of each
 
 ## Hosting and tools
 
-- **Vercel's free plan (Hobby) hosts the site.** It allows 5 minutes per request, which long videos need, and it pauses instead of charging you if you go over the free amounts. It is for personal, non-commercial sites.
+- **Vercel's free plan (Hobby) hosts the site.** It allows 5 minutes per request, which long texts can need, and it pauses instead of charging you if you go over the free amounts. It is for personal, non-commercial sites.
 - **Vite builds the page, with no big framework.** One page doesn't need one, and there is less to go wrong.
 - **The build checks `settings.js` first.** A typo stops the build with a plain-English message, and the last good version of the site stays online.
 - **`htmlparser2` is pinned to version 12 in `package.json`.** The version that `linkedom` asks for has a known weakness with deeply nested pages. Remove the pin once `linkedom` updates.
@@ -13,8 +13,12 @@ What was decided while building this site, and why. Newest at the bottom of each
 
 - **Links to private network addresses are refused at the moment of connecting**, not only when the link is first checked. A web address can change where it points between those two moments.
 - **PDFs the visitor chooses are read in their own browser**, and only the text is sent. Vercel refuses uploads over 4.5 MB, and many PDFs are larger.
-- **YouTube videos go to Gemini as a link.** YouTube itself is never opened by this site.
+- **YouTube was built, then taken out**, because the owner decided not to use it. `BUILD.md` still describes it. A YouTube link now gets the message that asks for pasted text, and the site needs no Google key. The finished code and its tests are in commit `2cee7d1` if it is ever wanted again.
+- **The site says honestly what it is when it opens a page.** It doesn't pretend to be a person's browser and doesn't try to get around paywalls or robot checks. Some sites refuse it for that reason, and then it asks for pasted text.
+- **A free sample in front of a paywall counts as unreadable.** Summarizing half an article would be guessing at the rest.
 - **A page of Google search results is refused with an explanation.** It holds many short previews, not one source.
+- **Google News links are followed the way Google's own page does it.** There is no official way, so this could stop working one day. The visitor then sees a message that asks for pasted text.
+- **Every page and PDF is taken apart on a separate thread with a time limit.** A file made to freeze the reader can't freeze the site.
 
 ## Writing the bullets
 
@@ -28,3 +32,7 @@ What was decided while building this site, and why. Newest at the bottom of each
 - **10 summaries per visitor per day, 100 for everyone together, 300,000 characters per source.** All three are in `settings.js`.
 - **The daily count is kept in Vercel's free cache, so it is approximate.** The spending limit you set at Anthropic is the real safety net. A stricter count would need a database account.
 - **Visitors are counted by a scrambled form of their internet address.** The address itself is never saved.
+
+## Testing without keys
+
+- **The sample answers were written by Claude following `SUMMARIZER.md` by hand**, from the real text the site read. They are in `tests/replies/claude/live/`. A second Claude then checked every bullet against its source.
