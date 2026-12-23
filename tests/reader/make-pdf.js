@@ -5,8 +5,8 @@
 // A page is a list of pieces: { text, x, y, size, font }. x counts from the left
 // and y from the top, in points. A page is 612 wide and 792 high. Letters are all
 // equally wide (0.6 × size), so the end of a line is easy to work out. `font` can be
-// 'bold', or 'japanese' for text given as bytes. A page of 'picture' is one picture,
-// and an empty list is an empty page.
+// 'bold', or 'japanese' for text given as bytes. The piece 'picture' is a picture as
+// big as the page, and an empty list is an empty page.
 export function makePdf(pages, { title } = {}) {
   const objects = [];
   const add = (body) => objects.push(body);
@@ -26,7 +26,9 @@ export function makePdf(pages, { title } = {}) {
   add(stream('\x80', '/Type /XObject /Subtype /Image /Width 1 /Height 1 /ColorSpace /DeviceGray /BitsPerComponent 8'));
 
   const kids = pages.map((page) => {
-    const draw = page === 'picture' ? 'q 612 0 0 792 0 0 cm /Picture Do Q' : page.map(({ text: words, x, y, size = 11, font = 'plain' }) => {
+    const draw = [page].flat().map((piece) => {
+      if (piece === 'picture') return 'q 612 0 0 792 0 0 cm /Picture Do Q';
+      const { text: words, x, y, size = 11, font = 'plain' } = piece;
       const shown = Buffer.isBuffer(words) ? `<${words.toString('hex')}>` : text(words);
       return `BT /${font} ${size} Tf 1 0 0 1 ${x} ${792 - y} Tm ${shown} Tj ET`;
     }).join('\n');

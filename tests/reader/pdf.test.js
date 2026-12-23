@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { Worker } from 'node:worker_threads';
+import { getDocumentProxy } from 'unpdf';
 import { readPdf } from '../../shared/pdf-lines.js';
 import { readSource } from '../../server/reader/index.js';
 import { readPdfFile } from '../../server/reader/read-pdf.js';
@@ -118,6 +119,32 @@ test('pages that are pictures are counted, and empty ones are not', async () => 
   await assert.rejects(read(['picture', 'picture']), { code: 'scanned_pdf' });
   // A library's cover sheet is not the document behind it.
   await assert.rejects(read([page, 'picture', 'picture', 'picture']), { code: 'scanned_pdf' });
+});
+
+test('a scan stays a scan when a line is printed on every page', async () => {
+  const stamp = (number) => small(`Case 1:26-cv-00123 Document 4 Filed 05/01/26 Page ${number} of 5`, 72, 30);
+  const scan = (number) => ['picture', stamp(number)];
+  const page = (words, number) => [stamp(number), ...lines([words])];
+  await assert.rejects(read([1, 2, 3, 4, 5].map(scan)), { code: 'scanned_pdf' });
+  // The fourth page is empty apart from the line.
+  const { text, skippedPages } = await read([
+    scan(1), page('Bees tell each other where the flowers are by dancing.', 2), scan(3), [stamp(4)], page('They find home by looking at the sun.', 5),
+  ]);
+  assert.match(text, /by dancing\.[\s\S]*They find/);
+  assert.equal(skippedPages, 2);
+});
+
+test('a report with many scanned pages is not held up by them', async () => {
+  const page = lines(Array(40).fill('Bees tell each other where the flowers are by dancing.'));
+  const opened = await getDocumentProxy(new Uint8Array(makePdf([...Array(30).fill(page), ...Array(50).fill('picture')])));
+  let looks = 0;
+  for (let number = 1; number <= opened.numPages; number += 1) {
+    const one = await opened.getPage(number);
+    const look = one.getOperatorList.bind(one);
+    one.getOperatorList = () => { looks += 1; return look(); };
+  }
+  assert.equal((await readPdf(opened)).skippedPages, 50);
+  assert.equal(looks, 10);
 });
 
 test('locked and damaged files are explained', async () => {

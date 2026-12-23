@@ -13,6 +13,9 @@ const CHINESE_OR_JAPANESE = '[\\u3000-\\u30ff\\u3400-\\u9fff\\uf900-\\ufaff\\uff
 const WITHOUT_SPACE = new RegExp(`${CHINESE_OR_JAPANESE}\n${CHINESE_OR_JAPANESE}`);
 // Marks a hyphen at the end of a line until it is clear whether the word needs it.
 const LINE_END_HYPHEN = '\u0001';
+// A look at a page unpacks its pictures, which can take half a second. After this many
+// pages without readable text, the others without any are counted unseen.
+const MOST_LOOKS = 10;
 
 /**
  * Reads a PDF that pdf.js has opened. `skippedPages` counts the pages that show
@@ -20,27 +23,32 @@ const LINE_END_HYPHEN = '\u0001';
  * goes for the whole document.
  */
 export async function readPdf(pdfDocument) {
-  const pages = [];
-  const silent = [];
+  const all = [];
   for (let number = 1; number <= pdfDocument.numPages; number += 1) {
     const page = await pdfDocument.getPage(number);
     const rows = rowsOf(await page.getTextContent(), page.getViewport({ scale: 1 }));
-    if (isReadable(rows)) pages.push({ number, rows });
-    else silent.push(page);
+    all.push({ number, page, rows: isReadable(rows) ? rows : [], lines: [] });
     page.cleanup();
   }
-  let skippedPages = 0;
-  if (pages.length) for (const page of silent) if (!await isBlank(page)) skippedPages += 1;
-  // A library's cover sheet in front of scanned pages isn't the document.
-  const letters = pages.flatMap(({ rows }) => rows.flat()).reduce((sum, piece) => sum + piece.text.length, 0);
-  if (!pages.length || (skippedPages > pages.length && letters < (skippedPages + pages.length) * 400)) {
-    return { title: null, text: '', skippedPages: silent.length };
-  }
-
+  const pages = all.filter(({ rows }) => rows.length);
+  if (!pages.length) return { title: null, text: '', skippedPages: all.length };
   dropLineNumbers(pages);
   for (const page of pages) page.lines = page.rows.map(toLine);
   const style = commonStyle(pages);
   dropRepeats(pages, style);
+
+  // Scans can carry a line of real text on every page, such as the number of a court case.
+  const skipped = new Set();
+  for (const page of all) {
+    const hasOwnText = page.lines.some((line) => !line.isRepeated);
+    if (!hasOwnText && (skipped.size >= MOST_LOOKS || await showsMore(page))) skipped.add(page);
+  }
+  const skippedPages = skipped.size;
+  // A library's cover sheet in front of scanned pages isn't the document.
+  const readPages = pages.filter((page) => !skipped.has(page)).length;
+  const letters = pages.flatMap(({ rows }) => rows.flat()).reduce((sum, piece) => sum + piece.text.length, 0);
+  if (skippedPages > readPages && letters < (skippedPages + readPages) * 400) return { title: null, text: '', skippedPages };
+
   const text = mendHyphens(toParagraphs(pages, style).join('\n\n'));
   const { info } = await pdfDocument.getMetadata().catch(() => ({}));
   return { title: findTitle(info?.Title, pages, style) ?? firstLine(text), text, skippedPages };
@@ -195,13 +203,13 @@ function isReadable(rows) {
   return strange < letters.length * 0.1;
 }
 
-/** Nobody needs to hear that an empty page couldn't be read. */
-async function isBlank(page) {
+/** Nobody needs to hear that an empty page couldn't be read, or one with nothing but the line that is on every page. */
+async function showsMore({ page, rows }) {
   const { fnArray, argsArray } = await page.getOperatorList();
   page.cleanup();
   // Pictures are known by names such as "img_p0_1", or "g_d0_img_p0_1" when several pages share one.
   const hasPicture = argsArray.some((args) => /(?:^|_)(?:img|mask)_/.test(args?.[0]) || args?.[0]?.width > 1);
-  return !hasPicture && fnArray.length < 10;
+  return hasPicture || (!rows.length && fnArray.length >= 10);
 }
 
 /**
@@ -229,6 +237,7 @@ function dropRepeats(pages, style) {
       const repeated = keys.filter((key) => heights.get(key).filter((y) => Math.abs(y - line.y) < line.size * 2).length >= enough);
       const isPageNumber = !/\p{L}{3}/u.test(line.text.replace(PAGE_WORDS, '')) && (repeated.length > 0
         || (isAlone && Number(/\d+/.exec(line.text)?.[0]) === number && PAGE_NUMBER.test(line.text)));
+      if (repeated.length) line.isRepeated = true;
       if (isPageNumber || repeated.some((key) => kept.has(key))) dropped.add(line);
       for (const key of repeated) kept.add(key);
     }
