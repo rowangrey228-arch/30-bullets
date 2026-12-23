@@ -65,22 +65,64 @@ await check('pasted text becomes a title, 30 bullets and a source', async (page)
   assert.equal(await page.locator('#status').textContent(), '');
 });
 
+/** Makes a summary, presses "Copy" and tells what can be pasted then. */
+async function copyList(page, answer = words.copied) {
+  await go(page);
+  await page.getByRole('button', { name: words.copy, exact: true }).click();
+  await page.getByRole('button', { name: answer }).waitFor();
+  return page.evaluate(() => navigator.clipboard.readText());
+}
+const shownTexts = (page, parts) => page.locator(parts).allTextContents();
+
 await check('Copy puts the title, every bullet and nothing else on the clipboard', async (page) => {
   await page.getByLabel(words.boxLabel).fill(TEXT);
-  await go(page);
-  await page.getByRole('button', { name: words.copy, exact: true }).click();
-  await page.getByRole('button', { name: words.copied }).waitFor();
-  const copied = await page.evaluate(() => navigator.clipboard.readText());
-  assert.equal(copied.split('\n').filter((line) => line.startsWith('- ')).length, 30);
-  assert.ok(copied.startsWith(await page.locator('#summary-title').textContent()));
+  const copied = await copyList(page);
+  const [title, ...bullets] = await shownTexts(page, '#summary-title, #bullets li');
+  assert.equal(bullets.length, 30);
+  assert.equal(copied, [title, '', ...bullets.map((bullet) => `- ${bullet}`)].join('\n'));
 });
 
-await check('if copying is not allowed, it says what to do', async (page) => {
-  await page.evaluate(() => { navigator.clipboard.writeText = async () => { throw new Error('no'); }; });
+await check('Copy takes the note and the name of the PDF along', async (page) => {
+  claude.setReplies(['honey-bees-27']);
+  await page.locator('#pdf').setInputFiles(PDF);
+  const copied = await copyList(page);
+  assert.deepEqual(copied.split('\n').slice(-4), ['', words.wrongCount.replace('{count}', 27), '', PDF.name]);
+});
+
+const refuse = (page) => page.evaluate(() => {
+  navigator.clipboard.writeText = async () => { throw new Error('no'); };
+});
+
+await check('Copy also works in a browser that only knows the old way', async (page) => {
+  await refuse(page);
+  await page.getByLabel(words.boxLabel).fill(TEXT);
+  const copied = await copyList(page);
+  assert.deepEqual(copied.split('\n').filter(Boolean), await shownTexts(page, '#summary-title, #bullets li'));
+});
+
+await check('if copying is not allowed at all, it says what to do and marks the text', async (page) => {
+  await refuse(page);
+  await page.evaluate(() => { document.execCommand = () => false; });
+  await page.getByLabel(words.boxLabel).fill(TEXT);
+  await copyList(page, words.copyFailed);
+  const marked = await page.evaluate(() => getSelection().toString());
+  assert.deepEqual(marked.split('\n').filter(Boolean), await shownTexts(page, '#summary-title, #bullets li'));
+});
+
+await check('text copied by hand comes without the light colors of the page', async (page) => {
   await page.getByLabel(words.boxLabel).fill(TEXT);
   await go(page);
-  await page.getByRole('button', { name: words.copy, exact: true }).click();
-  await page.getByRole('button', { name: words.copyFailed }).waitFor();
+  await page.locator('#bullets li').first().click({ clickCount: 3 });
+  await page.keyboard.press('ControlOrMeta+C');
+  const [kinds, copied] = await page.evaluate(async () => [
+    (await navigator.clipboard.read()).flatMap((item) => item.types), await navigator.clipboard.readText(),
+  ]);
+  assert.deepEqual(kinds, ['text/plain']);
+  assert.equal(copied.trim(), (await shownTexts(page, '#bullets li'))[0]);
+  // With nothing marked, the last copy stays.
+  await page.evaluate(() => getSelection().removeAllRanges());
+  await page.keyboard.press('ControlOrMeta+C');
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), copied);
 });
 
 await check('a problem that pasting solves selects what is in the box', async (page) => {

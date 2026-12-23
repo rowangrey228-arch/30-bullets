@@ -66,6 +66,13 @@ export function startTool() {
   });
 
   find('copy').addEventListener('click', copy);
+  // Text copied by hand leaves the light colors of this page behind. On white paper, nobody could read them.
+  find('summary').addEventListener('copy', (event) => {
+    const marked = getSelection().toString();
+    if (!marked) return;
+    event.preventDefault();
+    event.clipboardData.setData('text/plain', marked);
+  });
   find('again').addEventListener('click', () => {
     pressed = performance.now();
     setState('idle');
@@ -153,15 +160,21 @@ export function startTool() {
   }
 
   async function copy() {
-    const { title, bullets, note, source } = shown;
-    const parts = [title, bullets.map((bullet) => `- ${bullet}`).join('\n'), note, source.url];
+    const { title, bullets, source } = shown;
+    const list = bullets.map((bullet) => `- ${bullet}`).join('\n');
+    const parts = [title, list, find('note').textContent, source.url ?? source.name];
+    let copied = true;
     try {
       await navigator.clipboard.writeText(parts.filter(Boolean).join('\n\n'));
-      find('copy').textContent = words.copied;
-      setTimeout(() => { find('copy').textContent = words.copy; }, 2000);
     } catch {
-      find('copy').textContent = words.copyFailed;
+      // Some browsers refuse this, such as those inside other apps. The old way often still works there:
+      // mark the text and copy what is marked. If not, the visitor finds it marked and can do the rest.
+      const panel = find('summary');
+      getSelection().setBaseAndExtent(panel, 0, panel.querySelector('footer'), 0);
+      copied = document.execCommand('copy');
     }
+    find('copy').textContent = copied ? words.copied : words.copyFailed;
+    if (copied) setTimeout(() => { find('copy').textContent = words.copy; }, 2000);
   }
 }
 
