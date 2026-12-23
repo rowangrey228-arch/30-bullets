@@ -53,7 +53,7 @@ You do this once. Never put the key in a file on GitHub. This repository is publ
    - **Expires:** **Never**. With any other choice, the site stops working on that day.
    - **Linked account:** your own name, marked **(you)**
    - **Scope:** the **Default** workspace, not **Organization**
-6. Copy the key now, because you can't see it again later. It starts with `sk-ant-`.
+6. Copy the key right there, in the window that shows it. It starts with `sk-ant-`. You can't see it in full again, and the shortened one in the list doesn't work.
 
 ### 2. Give the key to Vercel
 
@@ -61,6 +61,8 @@ You do this once. Never put the key in a file on GitHub. This repository is publ
 2. Type the name exactly like this: `ANTHROPIC_API_KEY`
 3. Paste your key as the value. If it asks for a type, choose **Secret**. Leave all environments ticked.
 4. Click **Save**.
+
+Vercel only gives the key to versions made after you saved it. So if the site already existed, [redeploy it](#if-something-goes-wrong).
 
 ### 3. Make this version the live one
 
@@ -90,8 +92,8 @@ Vercel updates your site by itself in a minute or two. If you made a typo, the u
 
 | The site says | What to do |
 |---|---|
-| "This site isn't switched on yet" | The Claude key is missing. Do step 2, then redeploy. |
-| "This site needs a fix from its owner" | The key or the model name is wrong. Try the site again, then open your project on Vercel and click **Logs**. The red line says what to fix. The free plan keeps it for only an hour. |
+| "This site isn't switched on yet" | This version has no Claude key. Do step 2, then redeploy. |
+| "This site needs a fix from its owner" | The key or the model name is wrong. On a preview, the site says below the message what to fix. On the public site, try again, then open your project on Vercel and click **Logs**. The red line says what to fix. The free plan keeps it for only an hour. |
 | "This site has used up its budget for now" | You reached your spending limit, or your credit ran out. Raise it at [Spend limits](https://platform.claude.com/spending/spend-limits). |
 
 **To redeploy** after you change the key: open your project on Vercel, click **Deployments**, click the three dots next to the top one, then **Redeploy**.

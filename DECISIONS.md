@@ -31,6 +31,7 @@ What was decided while building this site, and why. Newest at the bottom of each
 
 - **10 summaries per visitor per day, 100 for everyone together, 300,000 characters per source.** All three are in `settings.js`.
 - **The daily count is kept in Vercel's free cache, so it is approximate.** The spending limit you set at Anthropic is the real safety net. A stricter count would need a database account.
+- **On a Vercel preview, an error also says what the owner has to fix.** Only the owner can open a preview, and a beginner won't find the answer in the host's log. The public site shows visitors the plain message only. No message ever contains any part of the key.
 - **Visitors are counted by a scrambled form of their internet address.** The address itself is never saved.
 
 ## Testing without keys
