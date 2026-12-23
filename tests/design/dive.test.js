@@ -269,6 +269,26 @@ test('the Tab key flies to the tool, from the sky and from the depth', () => {
   }
 });
 
+test('keys fly from every button too, but write in the box, and the space bar presses what is chosen', () => {
+  const chosen = {
+    'the box': (list) => list.includes('textarea'),
+    '"Choose a PDF"': (list) => list.includes('input') && !list.includes('input:not([type="file"])'),
+    'the button': (list) => list.includes('button'),
+  };
+  const flies = (name, matches) => {
+    document.activeElement = { matches: (rule) => matches(rule.split(', ')) };
+    const zoom = zoomAt(1);
+    send(key(0, name));
+    zoom.stop();
+    return zoom.target !== 1;
+  };
+  for (const [what, matches] of Object.entries(chosen)) {
+    for (const name of ['Home', 'PageUp', 'ArrowUp']) assert.equal(flies(name, matches), what !== 'the box', `${name} on ${what}`);
+    assert.equal(flies(' ', matches), false, `space bar on ${what}`);
+  }
+  document.activeElement = { matches: () => false };
+});
+
 test('scrolling on goes past the tool, but not without end, and the way back works from there', () => {
   const flight = fly([...evenly(8, 100, START, 7000), ...evenly(8, -100, 7000, 14000)], { seconds: 14 });
   assert.equal(Math.max(...flight.map(({ depth }) => depth)).toFixed(2), DEEPEST.toFixed(2));

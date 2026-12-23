@@ -216,8 +216,9 @@ function listenToKeys(press, arrived, signal) {
     const seconds = KEYS[event.key];
     if (!seconds || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
     const focused = document.activeElement;
-    if (focused.matches('textarea, input')) return;
-    if (event.key === ' ' && focused.matches('button, a, label')) return;
+    // In a text box, keys write. On a button, the space bar presses it.
+    if (focused.matches('textarea, input:not([type="file"])')) return;
+    if (event.key === ' ' && focused.matches('button, a, input')) return;
     const way = event.key === ' ' && event.shiftKey ? -seconds : seconds;
     if (!event.repeat) owner = null;
     if (owner !== 'camera' && arrived() && scrollerAt(focused, way > 0)) {
