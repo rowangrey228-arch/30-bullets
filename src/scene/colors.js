@@ -34,7 +34,6 @@ export const skyNearMoon = [
 //   sunlight              the moonlight that falls on the clouds
 //   shadeHigh, shadeLow   what their dark sides get from the sky, on top and in the folds
 //   haze                  the air in front of clouds further away
-//   below, belowClouds    the darkness deep down in the gaps, and the soft shapes in it
 //   dusk                  what is left of the sky when the moon is gone
 //   glow                  the light of the air around the moon
 //   day                   1 while the sky with the moon is there, 0 when both are gone
@@ -47,8 +46,6 @@ const stages = [
     shadeHigh: lamp('#8CB6DE', 0.31),
     shadeLow: lamp('#799EC0', 0.04),
     haze: lightFor('#111A26'),
-    below: lightFor('#060A11'),
-    belowClouds: lightFor('#1E2937'),
     dusk: lightFor('#141D29'),
     glow: lamp('#D3E3F5', 1.25),
     day: 1,
@@ -60,8 +57,6 @@ const stages = [
     shadeHigh: lamp('#8CB6DE', 0.31),
     shadeLow: lamp('#799EC0', 0.04),
     haze: lightFor('#111A26'),
-    below: lightFor('#060A11'),
-    belowClouds: lightFor('#1C2735'),
     dusk: lightFor('#141D29'),
     glow: lamp('#D3E3F5', 1.25),
     day: 1,
@@ -74,8 +69,6 @@ const stages = [
     shadeHigh: lamp('#88B2DC', 0.24),
     shadeLow: lamp('#779CC0', 0.05),
     haze: lightFor('#101925'),
-    below: lightFor('#060A11'),
-    belowClouds: lightFor('#1A2432'),
     dusk: lightFor('#131C28'),
     glow: lamp('#D3E3F5', 1.25),
     day: 1,
@@ -88,8 +81,6 @@ const stages = [
     shadeHigh: lamp('#80AAD6', 0.26),
     shadeLow: lamp('#7095BC', 0.08),
     haze: lightFor('#0E1622'),
-    below: lightFor('#05090F'),
-    belowClouds: lightFor('#16202D'),
     dusk: lightFor('#111A26'),
     glow: lamp('#D3E3F5', 1.2),
     day: 0.8,
@@ -102,8 +93,6 @@ const stages = [
     shadeHigh: lamp('#688FBC', 0.18),
     shadeLow: lamp('#597CA4', 0.06),
     haze: lightFor('#0A101A'),
-    below: lightFor('#04070C'),
-    belowClouds: lightFor('#0F1722'),
     dusk: lightFor('#0C131E'),
     glow: lamp('#D3E3F5', 0.6),
     day: 0,
@@ -116,8 +105,6 @@ const stages = [
     shadeHigh: lamp('#5576A0', 0.07),
     shadeLow: lamp('#426288', 0.02),
     haze: lightFor('#070B12'),
-    below: lightFor('#04060A'),
-    belowClouds: lightFor('#0A0F18'),
     dusk: lightFor('#080C14'),
     glow: lamp('#D3E3F5', 0.1),
     day: 0,
@@ -130,8 +117,6 @@ const stages = [
     shadeHigh: lamp('#4C6296', 0.02),
     shadeLow: lamp('#364C7A', 0.006),
     haze: lightFor('#05070C'),
-    below: lightFor('#04060A'),
-    belowClouds: lightFor('#070A10'),
     dusk: lightFor('#06080E'),
     glow: lamp('#D3E3F5', 0.01),
     day: 0,

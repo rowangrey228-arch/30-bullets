@@ -1,15 +1,12 @@
-// Paints the clouds that are too far away to fly through, seen from straight above:
-//   red     how much the large soft shapes deep down hide
-//   green   how much light is on them
-//   blue    the very thin clouds high up in the sky
+// Paints the clouds that are too far away to fly through:
+//   red     the large soft patches in which the darkness opens to space
+//   green   the very thin clouds high up in the sky, seen from straight above
 // The picture repeats without a seam.
 precision highp float;
 precision highp int;
 
 in vec2 uv;
 out vec4 color;
-
-const vec2 TO_MOON = vec2(0.53, -0.85);   // about where the moon stands, seen from above
 
 // Two random numbers from 0 to 1 for every cell.
 vec2 dice(ivec2 cell, int seed) {
@@ -47,7 +44,7 @@ float waves(vec2 p, ivec2 cells, int seed, int count, float weaker) {
   return sum / all;
 }
 
-float deepShapes(vec2 p) {
+float darkPatches(vec2 p) {
   p += 0.035 * vec2(waves(p, ivec2(5), 40, 3, 0.5), waves(p, ivec2(5), 50, 3, 0.5));
   return waves(p, ivec2(4), 1, 5, 0.46);
 }
@@ -62,8 +59,5 @@ float highClouds(vec2 p) {
 }
 
 void main() {
-  float here = deepShapes(uv);
-  // What rises towards the moon gets more of its light than what falls away from it.
-  float rises = here - deepShapes(uv + TO_MOON * 0.012);
-  color = vec4(smoothstep(-0.12, 0.42, here), clamp(0.5 + 5.0 * rises, 0.0, 1.0), highClouds(uv), 1.0);
+  color = vec4(smoothstep(-0.12, 0.42, darkPatches(uv)), highClouds(uv), 0.0, 1.0);
 }

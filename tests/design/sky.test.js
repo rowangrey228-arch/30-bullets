@@ -58,7 +58,7 @@ test('the night sky is dark and cold, and darkest at the top', () => {
 });
 
 test('on the way down the light changes evenly, and stays cold', () => {
-  const names = ['sunlight', 'shadeHigh', 'shadeLow', 'below', 'belowClouds', 'haze', 'dusk'];
+  const names = ['sunlight', 'shadeHigh', 'shadeLow', 'haze', 'dusk'];
   let before = null;
   for (let step = 0; step <= 100; step += 1) {
     const { colors } = cameraAt(step / 100);

@@ -1,19 +1,14 @@
-// The night sky, and the darkness deep down, in one direction. The clouds use it too, for the haze far away,
-// and the glass for what it reflects. The moon itself is not in it, only the shine of the air around it.
+// The night sky in one direction. The clouds use it too, for the haze far away, and the glass for what it
+// reflects. The moon itself is not in it, only the shine of the air around it.
 uniform sampler2D sky;          // its colors, from the horizon up, away from the moon and towards it
 uniform sampler2D farClouds;    // clouds that are too far away to fly through, see far-clouds.glsl
 uniform vec3 glow;              // the light of the air around the moon
 uniform vec3 dusk;              // what is left of the sky when the moon is gone
-uniform vec3 below;             // the darkness deep down in the gaps
-uniform vec3 belowClouds;       // the soft shapes in it
 uniform vec3 eye;
 uniform vec2 drift;
 uniform vec3 sun;               // where the light comes from: the moon
 uniform vec4 moonPlace;         // the direction to its middle, and its radius at distance 1
 uniform float day;              // 1 at the start, 0 when the moon is gone
-
-const float DEEPEST = -9.0;     // how low the soft shapes far below lie. The camera never gets there.
-const float AGAIN = 17.0;       // their picture repeats after this distance
 
 // How far a direction is from the middle of the moon, counted in its radii.
 float fromMoon(vec3 ray) {
@@ -26,8 +21,8 @@ float thinClouds(vec3 ray) {
   if (ray.y < 0.01) return 0.0;
   vec2 at = ray.xz / ray.y + drift * 0.12;
   float blur = log2(max(0.105 / (ray.y * sqrt(ray.y)), 1.0));
-  float thick = textureLod(farClouds, at / 14.0 + vec2(0.60, 0.01), blur).b;
-  float torn = textureLod(farClouds, vec2(at.y, -at.x) / 4.3 + vec2(0.15, 0.37), blur + 1.7).b;
+  float thick = textureLod(farClouds, at / 14.0 + vec2(0.60, 0.01), blur).g;
+  float torn = textureLod(farClouds, vec2(at.y, -at.x) / 4.3 + vec2(0.15, 0.37), blur + 1.7).g;
   return thick * (0.45 + 1.4 * torn) * exp(-0.06 / ray.y);
 }
 
@@ -44,15 +39,9 @@ vec3 nightSky(vec3 ray) {
   return color;
 }
 
+// Below the horizon there is nothing but clouds, so the sky just goes on there.
 vec3 skyAt(vec3 ray) {
-  vec3 color = dusk;
-  if (day > 0.0) color = mix(dusk, nightSky(ray), day);
-  if (ray.y >= 0.0) return color;
-  // Looking down into the gaps: darkness with a few large soft shapes in it, and less air in the way the steeper it goes.
-  float down = max(-ray.y, 0.02), away = (eye.y - DEEPEST) / down;
-  vec2 at = eye.xz + drift * 0.6 + ray.xz * away;
-  vec2 shape = textureLod(farClouds, at / AGAIN, log2(max(away * 0.086 / sqrt(down), 1.0))).rg;
-  return mix(color, mix(below, belowClouds * shape.g, shape.r), exp(-0.10 / down));
+  return day > 0.0 ? mix(dusk, nightSky(ray), day) : dusk;
 }
 
 // How much of space shows in this direction, from 0 to 1. The darkness opens in large soft patches.
