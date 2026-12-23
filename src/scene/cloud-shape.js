@@ -29,8 +29,6 @@ export class CloudShape {
   setLens(lens) {
     this.uniforms.gapTo.value.copy(placeMoon(lens).direction).normalize();
   }
-
-  draw() {}
 }
 
 /**

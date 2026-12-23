@@ -2,8 +2,7 @@
 // cloud layer, and three 3D blocks with the big shapes, the billows on them and
 // the finest detail. Nothing is downloaded.
 import {
-  ClampToEdgeWrapping, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, RGBAFormat,
-  WebGL3DRenderTarget, WebGLRenderTarget,
+  HalfFloatType, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, RGBAFormat, WebGL3DRenderTarget, WebGLRenderTarget,
 } from 'three';
 import { ScreenPass } from './screen-pass.js';
 import noise from './shaders/noise.glsl?raw';
@@ -24,7 +23,7 @@ export async function makeNoise(renderer, size) {
   const billows = block(size);
   const fine = block(size / 2);
   const mass = new WebGL3DRenderTarget(size, size, LAYERS, {
-    ...tiling, type: HalfFloatType, wrapR: ClampToEdgeWrapping, minFilter: LinearFilter, generateMipmaps: false,
+    ...tiling, type: HalfFloatType, minFilter: LinearFilter, generateMipmaps: false,
   });
 
   const slice = { value: 0 };
@@ -50,8 +49,11 @@ export async function makeNoise(renderer, size) {
   return { shapes: { billows: billows.texture, fine: fine.texture, mass: mass.texture }, map: map.texture };
 }
 
+/** A block of noise that repeats without a step in all three directions. */
 function block(size) {
-  return new WebGL3DRenderTarget(size, size, size, { ...tiling, wrapR: RepeatWrapping, mipmapsAutoUpdate: false });
+  const target = new WebGL3DRenderTarget(size, size, size, { ...tiling, mipmapsAutoUpdate: false });
+  target.texture.wrapR = RepeatWrapping;   // the third direction isn't one of the options above
+  return target;
 }
 
 /** The size of the block of big shapes, as cloud-shape.glsl says it. */
