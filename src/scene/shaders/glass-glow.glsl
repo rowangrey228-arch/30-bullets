@@ -25,9 +25,9 @@ void main() {
     vec2 toward = vec2(cos(turn), sin(turn));
     float soft = 0.02 + 0.10 * far;
     float letter = clamp(0.5 + letterAt(p + toward * far).g / (2.0 * soft), 0.0, 1.0);
-    // Half of it comes from right behind the letters, half from the glow around them.
-    float near = 0.09 * far / pow(far * far + 0.0081, 1.5), wide = 0.42 * far / pow(far * far + 0.1764, 1.5);
-    light += letter * (0.4 * near + 0.6 * wide) * vec3(toward, 1.0);
+    // Most of it comes from right behind the letters, some from the glow around them.
+    float near = 0.09 * far / pow(far * far + 0.0081, 1.5), wide = 0.35 * far / pow(far * far + 0.1225, 1.5);
+    light += letter * (0.65 * near + 0.35 * wide) * vec3(toward, 1.0);
   }
   color = vec4(light * REACH / float(SPOTS), 1.0);
 }

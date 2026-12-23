@@ -28,7 +28,7 @@ import titleShader from './shaders/title.glsl?raw';
 const ROOM = 0.6;              // from the letters to the edge of the panel
 const AIR = 0.035;             // at least this much of the screen stays free on both sides
 const FROST = 0.036;           // how fine the blurred copies are. The coarser, the stronger the blur
-const MILK = 0.10;
+const MILK = 0.17;
 const GLOW = 0.02;             // how fine the picture of the letters' light is
 const MOST_WATER = 4e6;        // pixels in the picture of the fog
 

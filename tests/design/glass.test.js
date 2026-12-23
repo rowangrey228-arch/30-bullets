@@ -7,7 +7,7 @@ import { repeatable } from '../../src/scene/placing.js';
 
 // The real sizes at 1440 x 900 and at 390 x 844.
 const panels = {
-  laptop: { width: 10.22, height: 2.23, grain: 0.00689 },
+  laptop: { width: 10.22, height: 3.13, grain: 0.00689 },
   phone: { width: 7.91, height: 3.67, grain: 0.0104 },
 };
 
@@ -38,7 +38,9 @@ for (const [name, panel] of Object.entries(panels)) {
   });
 
   test(`${name}: no drop lies on another one`, () => {
-    // Drops touch only inside a trail, where one ran into the other.
+    // Drops touch only where one ran down, and in the tail it draws behind it.
+    const tails = runDown({ ...panel, random: repeatable(7) }).flatMap(({ points }) => points);
+    const inTail = ({ x, y }) => tails.some((point) => Math.hypot(point.x - x, point.y - y) < point.radius * 1.5);
     const cells = new Map();
     const cell = panel.grain * 12;
     const key = (x, y) => `${Math.floor(x / cell)} ${Math.floor(y / cell)}`;
@@ -47,11 +49,11 @@ for (const [name, panel] of Object.entries(panels)) {
     for (const drop of drops) {
       for (const [x, y] of [[0, 0], [1, 0], [0, 1], [1, 1], [-1, 1]]) {
         for (const other of cells.get(key(drop.x + x * cell, drop.y + y * cell)) ?? []) {
-          if (other !== drop && Math.hypot(other.x - drop.x, other.y - drop.y) < (other.radius + drop.radius) * 0.98) touching += 1;
+          if (other !== drop && Math.hypot(other.x - drop.x, other.y - drop.y) < (other.radius + drop.radius) * 0.98 && !inTail(drop)) touching += 1;
         }
       }
     }
-    assert.ok(touching < 60, `${touching} drops touch`);
+    assert.equal(touching, 0);
   });
 
   test(`${name}: everything lies on the panel`, () => {

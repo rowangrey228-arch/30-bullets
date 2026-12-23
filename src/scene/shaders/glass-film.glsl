@@ -55,10 +55,8 @@ void main() {
   fog += 0.13 * smoothstep(-0.05, 0.05, ran) - 0.06;
   // Growing ice takes the water out of the air around it, so the fog leaves a clear rim there.
   fog *= 1.0 - 0.8 * smoothstep(0.03, 0.35, texture(glassIcy, uv).r + 0.12 * rough(p * 8.0));
-  // A crust of tiny crystals sits along the edges.
-  vec2 rim = glassHalf - abs(p);
-  float crust = smoothstep(0.16, 0.0, min(rim.x, rim.y) + 0.3 * rough(p * 6.0));
-  fog += crust * (0.10 + 0.9 * max(rough(p / (glassGrain * 5.0)) + 0.12, 0.0));
+  // Where it is coldest, a thin film of ice lies on the glass between the ferns.
+  fog += 0.16 * smoothstep(0.10, 0.5, texture(glassIcy, uv).r) * (0.6 + 1.2 * hills(p / (glassGrain * 2.6)));
   fog = clamp(fog, 0.02, 1.0);
   vec2 at = p / (glassGrain * 1.15);
   vec2 lean = vec2(mist(at) - mist(at + vec2(0.6, 0.0)), mist(at) - mist(at + vec2(0.0, 0.6)));

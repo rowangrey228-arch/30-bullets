@@ -80,22 +80,24 @@ vec3 withGlass(vec3 behind, vec2 spot) {
   vec2 lean = (water.rg * 2.0 - 1.0) * (1.0 - water.b);
   vec3 straight = normalize(ray);
 
-  // The sky and the clouds behind it, the more blurred and the darker, the thicker the ice.
-  vec3 light = mix(glassSees(glassClear, ray), glassSees(glassFrost, ray), smoothstep(0.0, 0.25, ice));
-  light = mix(light, glassSees(glassMilk, ray), smoothstep(0.2, 0.9, ice));
-  light *= SMOKE * (1.0 - 0.7 * ice);
+  // What is behind it, the more blurred and the darker, the thicker the ice. Only where water ran is it clear.
+  vec3 light = mix(glassSees(glassClear, ray), glassSees(glassFrost, ray), smoothstep(0.04, 0.14, ice));
+  light = mix(light, glassSees(glassMilk, ray), smoothstep(0.12, 0.55, ice));
+  float steep = min(dot(lean, lean), 1.0);
+  light *= SMOKE * exp(-1.5 * ice) * (1.0 - 0.6 * steep);
   // Moonlight from behind makes the ice shine, most of all where one looks towards the moon.
   float toMoon = max(dot(straight, sun), 0.0);
-  float through = 0.10 + 0.5 * pow(toMoon, 4.0) + 1.6 * pow(toMoon, 30.0);
-  light += sunlight * ice * ice * 1.5 * through * (1.0 - 0.6 * dot(lean, normalize(sun.xy)));
-  light += mix(shadeLow, shadeHigh, 0.5) * ice;
+  float through = 0.16 + 0.45 * pow(toMoon, 5.0) + 0.9 * pow(toMoon, 40.0);
+  light += sunlight * ice * ice * through * (1.0 + 1.5 * steep) * (1.0 + 0.5 * dot(lean, normalize(sun.xy)));
+  // The clouds below throw a little of it back up to its front.
+  light += (mix(shadeLow, shadeHigh, 0.5) + sunlight * 0.16) * ice;
   // The light of the letters from the front. It comes in so flat that every edge of the ice shows.
-  float lit = max(0.6 * glow.z + 1.5 * dot(lean, glow.xy), 0.0);
-  light += glassLight * lit * ice * (0.4 + 1.6 * ice);
+  float lit = max(glow.z + 1.9 * dot(lean, glow.xy), 0.0);
+  light += glassLight * lit * ice * (0.45 + 2.2 * ice);
   // Sparks.
   vec2 toLetters = normalize(vec3(glow.xy, 0.4 * glow.z + 0.0001)).xy, toEye = -straight.xy;
   light += glassLight * glow.z * ice * 7.0 * glassSparks(p, (toLetters + toEye) * 0.55);
-  light += sunlight * ice * 5.0 * through * glassSparks(p + 3.7, (slant - sun.xy / -sun.z) * 0.8);
+  light += sunlight * ice * 8.0 * through * glassSparks(p + 3.7, (slant - sun.xy / -sun.z) * 0.8);
 
   // The drops, looked at in four places of every pixel.
   vec3 drops = vec3(0.0);

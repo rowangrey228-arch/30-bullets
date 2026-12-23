@@ -8,8 +8,8 @@ const CELL = 1.5;             // how finely it is remembered where ice already i
 const SQUARE = 7;             // how many of these cells count together, to see where there is much ice and where little
 const GAP = 3.4;              // from one side branch to the next
 const SPLAY = 0.88;           // the angle between a stem and its branches. In ice it is about 60 degrees
-const NUCLEI = 13;            // from one starting point on the edge to the next, on average
-const LONGEST = 330;          // how far the longest ferns grow
+const FRINGE = 6;             // from one small fern at the edge to the next, on average
+const LONGEST = 380;          // how far the longest ferns grow
 const ISLANDS = 1 / 60000;    // how many of them there are further in, for each square grain
 
 const NUMBERS = 8;            // so many belong to every blade
@@ -28,7 +28,6 @@ export function freeze({ width, height, grain, random, amount = 1 }) {
     growth.sowEdges();
     growth.sowIslands(amount);
     growth.run();
-    growth.fillGaps();
   }
   const blades = Float32Array.from(growth.blades);
   for (let i = 0; i < blades.length; i += NUMBERS) {
@@ -72,25 +71,27 @@ class Growth {
     }, 0), 1);
   }
 
-  /** Ferns start along the edges, most of them small. The strongest start first and win the most room. */
+  /** In every cold spot a few big plumes start first and win the most room. A dense fringe of small ferns follows. */
   sowEdges() {
     const { width, height, random } = this;
     const around = 2 * (width + height);
-    for (let way = 0; way < around; way += NUCLEI * (0.4 + 1.2 * random())) {
+    for (const { way, strength, size } of this.spots) {
+      for (let i = 0; i < 2 + 6 * strength; i += 1) {
+        const [x, y, inward] = this.onEdge((way + (random() + random() - 1) * size * 0.8 + around) % around);
+        const stems = 1 + Math.floor(random() * 2.6);
+        for (let stem = 0; stem < stems; stem += 1) {
+          // Away from the corners, because there is more room.
+          const middle = Math.atan2(-y / height, -x / width);
+          const angle = inward + Math.atan2(Math.sin(middle - inward), Math.cos(middle - inward)) * 0.35 + (stem - (stems - 1) / 2) * 0.62 + (random() - 0.5) * 1.1;
+          this.sow({ x, y, angle, length: LONGEST * strength * (0.35 + 0.65 * random()), wait: Math.floor(random() * 26) });
+        }
+      }
+    }
+    for (let way = 0; way < around; way += FRINGE * (0.4 + 1.2 * random())) {
       const cold = this.coldAt(way);
       if (cold < 0.12) continue;
       const [x, y, inward] = this.onEdge(way);
-      const strength = cold * random() ** 2;
-      const stems = random() < 0.45 ? 1 : 2 + Math.floor(random() * 2);
-      for (let i = 0; i < stems; i += 1) {
-        const fan = stems === 1 ? 0 : (i / (stems - 1) - 0.5) * 1.7;
-        this.sow({
-          x, y,
-          angle: inward + fan + (random() - 0.5) * 1.3,
-          length: 10 * cold + LONGEST * strength * (0.6 + 0.4 * random()),
-          wait: Math.floor((1 - Math.min(strength * 1.4, 1)) * 150 + random() * 14),
-        });
-      }
+      this.sow({ x, y, angle: inward + (random() - 0.5) * 2.2, length: 6 + 90 * cold * random() ** 2.2, wait: Math.floor(16 + random() * 70) });
     }
   }
 
@@ -101,36 +102,12 @@ class Growth {
       const x = (random() - 0.5) * width * 0.86;
       const y = (random() - 0.5) * height * 0.8;
       const turned = random() * Math.PI;
-      const size = 14 + 50 * random() ** 2;
+      const size = 14 + 80 * random() ** 2.5;
       const wait = Math.floor(20 + 70 * random());
       for (let arm = 0; arm < 6; arm += 1) {
         if (random() < 0.38) continue;
         this.sow({ x, y, angle: turned + (arm * Math.PI) / 3 + (random() - 0.5) * 0.3, length: size * (0.25 + random()), wait: wait + Math.floor(random() * 10) });
       }
-    }
-  }
-
-  /** Between the ferns the glass is covered with short needles, thinner and fainter. */
-  fillGaps() {
-    const { width, height, random } = this;
-    const around = 2 * (width + height);
-    for (let i = 0; i < around * 6; i += 1) {
-      const way = random() * around;
-      if (random() > this.coldAt(way) * 1.3) continue;
-      const [x0, y0, inward] = this.onEdge(way);
-      const deep = 40 * random() ** 2;
-      const x = x0 + Math.cos(inward) * deep;
-      const y = y0 + Math.sin(inward) * deep;
-      if (this.taken(x, y, {})) continue;
-      const angle = inward + (random() - 0.5) * 2.6;
-      const cos = Math.cos(angle), sin = Math.sin(angle);
-      const most = 4 + 16 * random() ** 2;
-      let long = 0;
-      while (long < most && this.onGlass(x + cos * (long + 2), y + sin * (long + 2)) && !this.taken(x + cos * (long + 2), y + sin * (long + 2), {})) long += CELL;
-      if (long < 3) continue;
-      this.names += 1;
-      for (let along = 0; along <= long; along += CELL) this.take(x + cos * along, y + sin * along, this.names);
-      this.blades.push(x, y, angle, long, (random() - 0.5) * 0.5, 2.2, 0.32, 0.1);
     }
   }
 
@@ -191,7 +168,7 @@ class Growth {
     const { random } = this;
     if (stem.grown === 0 && this.taken(stem.x, stem.y, stem)) { stem.done = true; return; }
     // It bends a little more with time, swings, and gives way when something is in front of it.
-    stem.turn = stem.turn * 1.004 + (random() - 0.5) * 0.0018;
+    stem.turn = stem.turn * 1.004 + (random() - 0.5) * 0.0030;
     const ahead = 9;
     const left = this.taken(stem.x + Math.cos(stem.angle + 0.6) * ahead, stem.y + Math.sin(stem.angle + 0.6) * ahead, stem);
     const right = this.taken(stem.x + Math.cos(stem.angle - 0.6) * ahead, stem.y + Math.sin(stem.angle - 0.6) * ahead, stem);
@@ -214,7 +191,7 @@ class Growth {
 
     stem.next -= STEP;
     if (stem.next > 0) return;
-    stem.next += stem.gap * (0.8 + 0.4 * random());
+    stem.next += stem.gap * (0.65 + 0.8 * random() ** 1.5);
     for (const side of [-1, 1]) this.putOut(stem, side);
   }
 
@@ -234,8 +211,8 @@ class Growth {
       grown: 0,
       // Branches lean forward, towards the tip of the fern, and follow its bend.
       turn: -side * stem.lean * (0.7 + 0.6 * random()) + stem.turn * 0.6,
-      speed: STEP * (0.42 + 0.16 * random()),
-      length: stem.wide * (0.75 + 0.35 * random()),
+      speed: STEP * (0.34 + 0.30 * random()),
+      length: stem.wide * (0.55 + 0.6 * random()),
       rest: 12,
     });
   }

@@ -5,7 +5,7 @@
 const BIGGEST = 5.2;        // radius of the biggest and the smallest drops, in grains
 const SMALLEST = 0.85;
 const USUAL = 3.0;          // drops larger than this are rare
-const DRIPS = 5;
+const DRIPS = 7;
 const PATCHES = 48;         // how finely it is worked out where the glass is wetter and where drier
 
 /**
@@ -32,6 +32,12 @@ export function condense({ width, height, grain, random, drips = [], icy = () =>
       drops.push(x + (random() - 0.5) * radius, y, Math.max(radius * (0.16 + 0.34 * random() ** 2), grain * 0.8), 0, 0.05 + 0.2 * random(), Math.PI / 2, 0.04, 0.25);
     });
     if (!last) continue;
+    // The drop that ran down draws a tail of water behind it, which gets thinner and thinner.
+    const tail = points.slice(-Math.round(24 + 50 * random()));
+    tail.forEach(({ x, y }, i) => {
+      const along = (i + 1) / tail.length;
+      drops.push(x, y, last.radius * (0.12 + 0.62 * along ** 2.2), 0, 0.3, Math.PI / 2, 0, 0);
+    });
     drops.push(last.x, last.y, last.radius, 0, 0.18, Math.PI / 2, 0.09, 0.42);
     taken.add(last.x, last.y, last.radius * 1.3);
   }
@@ -76,8 +82,8 @@ export function runDown({ width, height, grain, random, hidden = () => false }) 
       .reduce((best, x) => (seen(x) > seen(best) ? x : best));
     const top = height * (0.49 - 0.5 * random() ** 1.5);
     const bottom = Math.max(top - height * (0.4 + 0.5 * random()), -height * (0.36 + 0.10 * random()));
-    const thick = grain * (2.4 + 1.8 * random());
-    const clear = 0.6 + 0.35 * random();
+    const thick = grain * (2.0 + 2.0 * random());
+    const clear = 0.45 + 0.4 * random();
     // It sways by about its own width, on every ten to twenty widths of its way.
     const waves = [[2.2 + 2.4 * random(), 0.4 + 0.8 * random()], [0.8 + 0.5 * random(), 0.12 + 0.12 * random()]]
       .map(([length, swing]) => ({ length: length * thick * 2, swing: swing * thick, turn: random() * 6.28 }));
