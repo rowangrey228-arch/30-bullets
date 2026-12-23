@@ -37,3 +37,12 @@ The site has no final name yet. Use "30 Bullets" for now.
 
 ## Check it
 Take screenshots of all four stages at laptop and phone size. Test that stars move away from the cursor and return. Fix anything that looks flat, blocky, fake or hard to read, and repeat until it looks polished.
+
+## Changes from the owner
+Where these differ from the text above, follow these.
+- The scroll wheel controls the camera like a zoom. Scrolling in dives through the clouds into the galaxy, and keeps flying a little deeper past the stars. Scrolling out pulls back through the galaxy and clouds to the open sky. It must work from anywhere, any number of times, and feel smooth. On phones, use swiping.
+- When the mouse is over a long list of bullets, scroll the list first. Zoom only when the list has reached its end.
+- Stars must fill the whole background and move away from the cursor.
+- I don't like the plain font and colors. Make it look bold and expensive, like a movie title over a real sky and galaxy. No plain white boxes or default buttons.
+- I'm not using YouTube. Remove every mention of videos from the page.
+- Save early versions of the design often, so I can watch it in Vercel.
