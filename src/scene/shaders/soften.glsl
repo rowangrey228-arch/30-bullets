@@ -1,14 +1,21 @@
-// Scales the small cloud picture up with soft curves instead of straight lines.
+// Reads a small picture between its pixels with a curve that keeps edges crisp (Catmull-Rom).
+vec4 betweenPixels(sampler2D picture, vec2 at, vec2 size) {
+  vec2 spot = at * size, center = floor(spot - 0.5) + 0.5, f = spot - center;
+  vec2 w0 = f * (-0.5 + f * (1.0 - 0.5 * f));
+  vec2 w2 = f * (0.5 + f * (2.0 - 1.5 * f));
+  vec2 w3 = f * f * (0.5 * f - 0.5);
+  vec2 inner = 1.0 - w0 - w3;
+  vec2 a = (center - 1.0) / size, b = (center + w2 / inner) / size, c = (center + 2.0) / size;
+  // The four corners count so little that they can be left out.
+  vec4 sum = textureLod(picture, b, 0.0) * (inner.x * inner.y)
+    + textureLod(picture, vec2(b.x, a.y), 0.0) * (inner.x * w0.y)
+    + textureLod(picture, vec2(a.x, b.y), 0.0) * (w0.x * inner.y)
+    + textureLod(picture, vec2(c.x, b.y), 0.0) * (w3.x * inner.y)
+    + textureLod(picture, vec2(b.x, c.y), 0.0) * (inner.x * w3.y);
+  return sum / (inner.x * inner.y + inner.x * w0.y + w0.x * inner.y + w3.x * inner.y + inner.x * w3.y);
+}
+
+// Enlarges the cloud picture to the size of the screen.
 vec4 soften(sampler2D picture, vec2 at, vec2 size) {
-  at = at * size - 0.5;
-  vec2 i = floor(at), f = at - i;
-  vec2 f2 = f * f, f3 = f2 * f;
-  vec2 w0 = (1.0 - f) * (1.0 - f) * (1.0 - f) / 6.0;
-  vec2 w1 = (4.0 - 6.0 * f2 + 3.0 * f3) / 6.0;
-  vec2 w3 = f3 / 6.0;
-  vec2 w2 = 1.0 - w0 - w1 - w3;
-  vec2 a = w0 + w1, b = w2 + w3;
-  vec2 pa = (i - 0.5 + w1 / a + 0.0) / size, pb = (i + 1.5 + w3 / b) / size;
-  return (texture(picture, vec2(pa.x, pa.y)) * a.x + texture(picture, vec2(pb.x, pa.y)) * b.x) * a.y
-       + (texture(picture, vec2(pa.x, pb.y)) * a.x + texture(picture, vec2(pb.x, pb.y)) * b.x) * b.y;
+  return max(betweenPixels(picture, at, size), 0.0);
 }

@@ -1,29 +1,37 @@
-// Draws the clouds into a small picture and blends it with the frames before,
-// so that few rays are enough for a fine, calm result.
-import { HalfFloatType, Matrix3, Vector2, Vector3, WebGLRenderTarget } from 'three';
+// Draws the clouds: a few rays in every frame, blended into a fine, calm picture.
+import { MathUtils, Matrix3, Vector2, Vector3 } from 'three';
+import { CalmPicture, target } from './calm.js';
 import { SLOPE } from './camera.js';
 import { ScreenPass } from './screen-pass.js';
 import skyShader from './shaders/sky.glsl?raw';
 import cloudShader from './shaders/clouds.glsl?raw';
 import shapeShader from './shaders/cloud-shape.glsl?raw';
-import smoothShader from './shaders/smooth.glsl?raw';
+
+const FINE = 0.6;        // the finest detail that is drawn, in pixels of the finished picture
+// Every frame the rays go through another spot of their blocks and begin a little later or
+// earlier. Steps of these three sizes fill the space evenly, however many frames are added up.
+const NEXT = [0.8191725133961645, 0.6710436067037893, 0.5497004779019703];
 
 export class Clouds {
   /** `shape` is a CloudShape: where there is cloud. `light` is a CloudLight: what shines on it. */
   constructor(shared, shape, light) {
+    this.shared = shared;
     this.shape = shape;
     this.light = light;
     this.frame = 0;
+    this.few = new Vector2();
+    this.many = new Vector2();
+    this.screen = new Vector2();
+    this.driftBefore = new Vector2();
+    this.eyeBefore = new Vector3();
     this.fresh = target(3);
-    this.earlier = target(2);
-    this.result = target(2);
     this.uniforms = {
       ...shared,
       ...shape.uniforms,
       ...light.uniforms,
-      pixels: { value: new Vector2(1, 1) },
+      pixels: { value: this.few },
       nudge: { value: new Vector2() },
-      finest: { value: new Vector2() },   // size of a finished pixel at distance 1, and what movement adds to it
+      finest: { value: new Vector2() },
       turn: { value: 0 },
       steps: { value: 1 },
     };
@@ -32,91 +40,73 @@ export class Clouds {
       uniforms: this.uniforms,
       defines: { SLOPE: SLOPE.toFixed(3) },
     });
-    this.smooth = new ScreenPass({
-      shader: smoothShader,
-      uniforms: {
-        fresh: { value: this.fresh.textures[0] },
-        freshFront: { value: this.fresh.textures[1] },
-        distances: { value: this.fresh.textures[2] },
-        earlier: { value: null },
-        earlierFront: { value: null },
-        pixels: this.uniforms.pixels,
-        nudge: this.uniforms.nudge,
-        lens: shared.lens,
-        look: shared.look,
-        eye: shared.eye,
-        backBefore: { value: new Matrix3() },
-        eyeBefore: { value: new Vector3() },
-        keep: { value: 0 },
-      },
-    });
+    const [all, front, distances] = this.fresh.textures;
+    this.movement = { backBefore: { value: new Matrix3() }, moved: { value: new Vector3() }, flying: { value: 0 } };
+    const { pixels, nudge } = this.uniforms;
+    const { lens, look } = shared;
+    const known = { pixels, nudge, lens, look, size: { value: this.many }, ...this.movement };
+    this.all = new CalmPicture(known, all, distances);
+    this.front = new CalmPicture(known, front, distances);
   }
 
   prepare(renderer) {
-    return Promise.all([this.light, this.march, this.smooth].map((part) => part.prepare(renderer)));
+    return Promise.all([this.light, this.march, this.all, this.front].map((part) => part.prepare(renderer)));
   }
 
   setSize(width, height) {
-    this.screen = { width, height };
-    this.frame = 0;
+    if (this.screen.x !== width || this.screen.y !== height) this.restart();
+    this.screen.set(width, height);
     this.shape.setLens(this.uniforms.lens.value);
   }
 
   /** `level` comes from quality.js. It can change at any time without a visible jump. */
-  setLevel({ cloudRays, cloudSteps }) {
+  setLevel({ cloudRays, cloudPixels, cloudSteps }) {
     this.rays = cloudRays;
+    this.most = cloudPixels;
     this.uniforms.steps.value = cloudSteps;
   }
 
   draw(renderer) {
-    // Always about the same number of rays, whatever the shape of the screen.
-    const { width, height } = this.screen;
-    const scale = Math.min(1, Math.sqrt(this.rays / (width * height)));
-    const w = Math.round(width * scale);
-    const h = Math.round(height * scale);
-    this.fresh.setSize(w, h);
-    this.earlier.setSize(w * 2, h * 2);
+    // Always about the same number of rays and of finished pixels, whatever the shape of the screen.
+    renderer.getDrawingBufferSize(this.many);
+    const { x: width, y: height } = this.many;
+    const whole = Math.min(1, Math.sqrt(this.most / (width * height)));
+    this.many.multiplyScalar(whole).round();
+    this.few.set(width, height).multiplyScalar(Math.min(whole, Math.sqrt(this.rays / (width * height)))).round();
+    this.fresh.setSize(this.few.x, this.few.y);
 
-    const { pixels, nudge, turn, finest, lens, look, eye } = this.uniforms;
-    const { earlier, earlierFront, keep, backBefore, eyeBefore } = this.smooth.uniforms;
-    pixels.value.set(w, h);
-    nudge.value.set(spread(this.frame % 16, 2) - 0.5, spread(this.frame % 16, 3) - 0.5);
-    turn.value = (this.frame * 0.618034) % 1;
-    finest.value.set(2 * lens.value.y / height, 0);
+    const { nudge, turn, finest, eye, look, lens, drift } = this.uniforms;
+    const { moved, backBefore, flying } = this.movement;
+    this.frame = (this.frame + 1) % 65536;
+    const [across, down, begin] = NEXT.map((step) => (this.frame * step) % 1);
+    nudge.value.set(across - 0.5, down - 0.5);
+    turn.value = begin;
+    finest.value.set((FINE * 2 * lens.value.y) / this.many.y, 0);
+    moved.value.copy(eye.value).sub(this.eyeBefore);
+    // Falls slowly, so that the last trails are gone before the picture trusts its memory again.
+    flying.value = Math.max(MathUtils.smoothstep(moved.value.length(), 0.002, 0.02), flying.value - 1 / 16);
+    moved.value.x += drift.value.x - this.driftBefore.x;
+    moved.value.z += drift.value.y - this.driftBefore.y;
+
     this.light.draw(renderer);
     this.march.draw(renderer, this.fresh);
+    this.all.draw(renderer, this.few, this.many);
+    if (this.shared.titleShown.value > 0) this.front.draw(renderer, this.few, this.many);
+    else this.front.restart();
 
-    [this.earlier, this.result] = [this.result, this.earlier];
-    [earlier.value, earlierFront.value] = this.earlier.textures;
-    // The first frames count equally. After that, new ones blend in slowly.
-    keep.value = Math.min(1 - 1 / (this.frame + 1), 0.92);
-    this.smooth.draw(renderer, this.result);
     backBefore.value.copy(look.value).invert();
-    eyeBefore.value.copy(eye.value);
-    this.frame += 1;
+    this.eyeBefore.copy(eye.value);
+    this.driftBefore.copy(drift.value);
   }
 
   /** Forgets the frames before, for when the clouds come back into view. */
   restart() {
-    this.frame = 0;
+    this.all.restart();
+    this.front.restart();
   }
 
+  /** All clouds, and only those in front of the title. */
   get picture() {
-    return this.result;
+    return { textures: [this.all.picture, this.front.picture], width: this.many.x, height: this.many.y };
   }
-}
-
-function target(count = 1) {
-  return new WebGLRenderTarget(1, 1, { type: HalfFloatType, depthBuffer: false, count });
-}
-
-/** Numbers from 0 to 1 that fill the space evenly. */
-function spread(index, base) {
-  let result = 0;
-  let size = 1;
-  for (let i = index + 1; i > 0; i = Math.floor(i / base)) {
-    size /= base;
-    result += size * (i % base);
-  }
-  return result;
 }

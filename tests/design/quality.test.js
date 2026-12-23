@@ -67,7 +67,7 @@ test('a fast screen of 120 frames a second counts as fast', () => {
 
 test('every level asks for more than the one before', () => {
   for (let i = 1; i < levels.length; i += 1) {
-    for (const part of ['cloudRays', 'cloudSteps', 'pixels', 'stars']) {
+    for (const part of ['cloudRays', 'cloudPixels', 'cloudSteps', 'pixels', 'stars']) {
       assert.ok(levels[i][part] > levels[i - 1][part], `${levels[i].name} has no more ${part}`);
     }
   }
