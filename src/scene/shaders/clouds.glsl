@@ -54,11 +54,17 @@ vec3 inBlock(vec3 p) {
   return vec3(0.5 + 0.5 * p.x / (block.y * away + block.z), (p.y - FLOOR) / (ROOF - FLOOR), log(1.0 + away / NEARNESS) * block.w);
 }
 
-// How much cloud lies between a point and the sun, close to the point. The block knows the rest.
+float grain(vec2 at) {
+  return fract(52.9829189 * fract(dot(at, vec2(0.06711056, 0.00583715))) + turn);
+}
+
+// How much cloud lies between a point and the moon, close to the point. The block knows the rest.
+// Three looks are enough, because they move in every frame. If they stood still, every edge would throw three shadows.
 float closeBy(vec3 p, float reach, float blur) {
-  return reach * (0.14 * cloudAt(p + sun * reach * 0.07, blur, 2)
-                + 0.30 * cloudAt(p + sun * reach * 0.29, blur + 0.5, 2)
-                + 0.56 * cloudAt(p + sun * reach * 0.72, blur + 1.0, 1));
+  float j = fract(grain(gl_FragCoord.xy) * 5.0 + 0.3);
+  return reach * (0.14 * cloudAt(p + sun * reach * 0.14 * j, blur, 2)
+                + 0.30 * cloudAt(p + sun * reach * (0.14 + 0.30 * j), blur + 0.5, 2)
+                + 0.56 * cloudAt(p + sun * reach * (0.44 + 0.56 * j), blur + 1.0, 1));
 }
 
 // How much of the moonlight a cloud sends on to the camera. It throws most of it forward,
@@ -67,10 +73,6 @@ vec3 towardsCamera(vec3 ray) {
   float off = acos(clamp(dot(ray, normalize(moonPlace.xyz)), -1.0, 1.0));
   vec3 k = 1.0 + KEEPS * KEEPS - 2.0 * KEEPS * cos(max(off - 0.6 * moonPlace.w, 0.0));
   return COUNTS * (1.0 - KEEPS * KEEPS) / (k * sqrt(k));
-}
-
-float grain(vec2 at) {
-  return fract(52.9829189 * fract(dot(at, vec2(0.06711056, 0.00583715))) + turn);
 }
 
 // Air in front of the clouds: bluish close by, the color of the horizon far away.
@@ -148,7 +150,7 @@ void main() {
       float skip = floor(stepsUntil(t + clearAround(p)) - n);
       if (skip > wide) { before = t; denseBefore = 0.0; n += skip; t = distanceAfter(n); continue; }
     }
-    float blur = max(0.0, log2((t * finest.x + finest.y) * float(textureSize(shapes, 0).x) / TILE));
+    float blur = log2((max(t, 0.01) * finest.x + finest.y) * float(textureSize(shapes, 0).x) / TILE);
     float dense = cloudAt(p, blur, 2);
     if (dense > THIN && size == 0.0) {
       // The ray has just run into a cloud. Go back and look for its edge in small steps.
