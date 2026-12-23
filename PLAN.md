@@ -98,5 +98,5 @@ If the answer isn't complete, it asks Claude once more and returns the better of
 Three more checks are run by hand, and none of them calls a paid service. The first two need `npm run build` first, and Playwright, which isn't part of this project.
 
 - `node tests/browser/tool.check.js` uses the finished page in a real browser.
-- `node tests/live/nine.js` runs the nine tests from `BUILD.md` on real web pages.
+- `node tests/live/nine.js` runs the nine tests from `BUILD.md` in one visit on a phone, with real web pages. It can also save pictures: `node tests/live/nine.js [folder] [high|medium|low]`.
 - `node tests/live/read.js https://…` shows what the site reads from one address.
