@@ -34,8 +34,8 @@ export default {
 
   words: {
     // The heading above the box, and the smaller line under it.
-    heading: 'What do you want to know?',
-    intro: 'Paste text or a link. You get what it says in 30 bullet points.',
+    heading: 'Paste something long',
+    intro: 'A text or a link. You get what it says in 30 bullet points.',
 
     // Inside the empty box.
     placeholder: 'An article, a Wikipedia page, a PDF, a Google link, or plain text',
