@@ -7,25 +7,27 @@ import { SiteError } from '../errors.js';
  */
 export function findGoogleFile({ hostname, pathname, searchParams }) {
   const [, kind, id] = /^\/(?:a\/[^/]+\/)?(\w+)\/(?:u\/\d+\/)?d\/([\w-]{15,})/.exec(pathname) ?? [];
+  // Files shared before 2021 only open with a second code from the link.
+  const key = searchParams.has('resourcekey') ? `resourcekey=${encodeURIComponent(searchParams.get('resourcekey'))}` : '';
+  const found = (page, copy) => (key ? { page: `${page}?${key}`, copy: `${copy}&${key}` } : { page, copy });
 
   if (hostname === 'docs.google.com') {
     // Published pages are ordinary ones, and their document itself can be private.
     if (pathname.endsWith('/pub')) return null;
-    if (kind === 'document' || kind === 'presentation') {
-      const page = `https://docs.google.com/${kind}/d/${id}`;
-      return { page: `${page}/edit`, copy: kind === 'document' ? `${page}/export?format=txt` : `${page}/export/txt` };
+    if (kind === 'document') {
+      return found(`https://docs.google.com/document/d/${id}/edit`, `https://docs.google.com/document/d/${id}/export?format=txt`);
+    }
+    if (kind === 'presentation') {
+      return found(`https://docs.google.com/presentation/d/${id}/edit`, `https://docs.google.com/presentation/d/${id}/export/txt?id=${id}`);
     }
     if (/^\/(?:a\/[^/]+\/)?(?:spreadsheets|drawings)\//.test(pathname)) throw new SiteError('wrong_type');
   }
   if (hostname === 'drive.google.com') {
     if (pathname.startsWith('/drive/')) throw new SiteError('wrong_type'); // A folder.
     const file = kind === 'file' ? id : pathname === '/uc' && searchParams.get('id');
-    if (!file) return null;
-    const copy = new URL('https://drive.usercontent.google.com/download?export=download');
-    copy.searchParams.set('id', file);
-    // Older files need this second code as well.
-    if (searchParams.has('resourcekey')) copy.searchParams.set('resourcekey', searchParams.get('resourcekey'));
-    return { page: `https://drive.google.com/file/d/${file}/view`, copy: copy.href };
+    if (file && /^[\w-]+$/.test(file)) {
+      return found(`https://drive.google.com/file/d/${file}/view`, `https://drive.usercontent.google.com/download?id=${file}&export=download`);
+    }
   }
   return null;
 }

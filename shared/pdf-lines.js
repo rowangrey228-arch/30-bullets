@@ -33,7 +33,7 @@ export async function readPdf(pdfDocument) {
   if (pages.length) for (const page of silent) if (!await isBlank(page)) skippedPages += 1;
   // A library's cover sheet in front of scanned pages isn't the document.
   const letters = pages.flatMap(({ rows }) => rows.flat()).reduce((sum, piece) => sum + piece.text.length, 0);
-  if (!pages.length || (skippedPages >= pages.length && letters < (skippedPages + pages.length) * 400)) {
+  if (!pages.length || (skippedPages > pages.length && letters < (skippedPages + pages.length) * 400)) {
     return { title: null, text: '', skippedPages: silent.length };
   }
 
@@ -49,7 +49,7 @@ export async function readPdf(pdfDocument) {
 /** The first line of a text, if it looks like a title. */
 export function firstLine(text) {
   const line = text.trimStart().split('\n', 1)[0].trim();
-  return line.length >= 3 && line.length <= 150 && /\p{L}/u.test(line) && !/[.,;:]$/.test(line) ? line : null;
+  return line.length >= 3 && line.length <= 150 && /\p{L}/u.test(line) && !/[.,;:]$| \| /.test(line) ? line : null;
 }
 
 // Lines ---------------------------------------------------------------------
@@ -199,7 +199,8 @@ function isReadable(rows) {
 async function isBlank(page) {
   const { fnArray, argsArray } = await page.getOperatorList();
   page.cleanup();
-  const hasPicture = argsArray.some((args) => /^(?:img|mask)_/.test(args?.[0]) || args?.[0]?.width > 1);
+  // Pictures are known by names such as "img_p0_1", or "g_d0_img_p0_1" when several pages share one.
+  const hasPicture = argsArray.some((args) => /(?:^|_)(?:img|mask)_/.test(args?.[0]) || args?.[0]?.width > 1);
   return !hasPicture && fnArray.length < 10;
 }
 
@@ -271,8 +272,9 @@ function toParagraphs(pages, style) {
       if (goesOn) paragraphs[before.index] = join(paragraphs[before.index], parts.shift());
       const index = parts.length ? paragraphs.push(...parts) - 1 : before.index;
 
+      const isLong = last.end - last.x > last.size * 15;
       latest = last.cells > 1 || SENTENCE_END.test(last.text) ? null
-        : { index, isFull: block.length > 1 && last.end > rightEdge(block) - last.size * 4 };
+        : { index, isFull: block.length > 1 && isLong && last.end > rightEdge(block) - last.size * 4 };
       if (latest) unfinished.set(fontOf(last), latest);
       else unfinished.delete(fontOf(last));
     }
@@ -317,10 +319,17 @@ function toBlocks(lines, style) {
 const rightEdge = (block) => Math.max(...block.map((line) => line.end));
 const isListItem = (text) => BULLET.test(text) || NUMBERED.test(text);
 
+/** The number or letter in front of a list item, as a number to count with. */
+function countOf(text) {
+  const [, label] = /^\(?(\d{1,3}|[a-z])[.)]\s/i.exec(text) ?? [];
+  return label ? Number(label) || label.toLowerCase().charCodeAt(0) : null;
+}
+
 /** Joins the lines of a block into one or more paragraphs. */
 function joinBlock(block) {
   const right = rightEdge(block);
   const parts = [block[0].text];
+  let count = countOf(block[0].text);
   for (let index = 1; index < block.length; index += 1) {
     const [before, line, after] = [block[index - 1], block[index], block[index + 1]];
     const indent = line.size * 0.8;
@@ -330,7 +339,9 @@ function joinBlock(block) {
     const wordWidth = ((line.end - line.x) * (word.length + 1)) / line.text.length;
     const isEnded = before.end + wordWidth < right - line.size * 0.5 || /… ?\S{1,5}(?: \S)?$/.test(before.text);
     const isSentenceEnd = SENTENCE_END.test(before.text);
-    const isNewItem = BULLET.test(line.text) || (NUMBERED.test(line.text) && (isEnded || isSentenceEnd));
+    const isNext = count !== null && countOf(line.text) === count + 1;
+    const isNewItem = BULLET.test(line.text) || isNext || (NUMBERED.test(line.text) && (isEnded || isSentenceEnd));
+    if (isNewItem) count = countOf(line.text);
 
     if (line.cells > 1 || before.cells > 1 || isNewItem) parts.push(`${parts.pop()}\n${line.text}`);
     else if (isIndented || (isEnded && isSentenceEnd)) parts.push(line.text);

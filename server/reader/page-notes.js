@@ -25,6 +25,7 @@ export function readNotes(document, url) {
     words: Math.max(0, ...works.map((work) => Number(work.wordCount) || 0)),
     body: longest('articleBody'),
     headline: longest('headline'),
+    works,
   };
 }
 

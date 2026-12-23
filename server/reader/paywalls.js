@@ -52,7 +52,13 @@ export function isSample(text, wholePage, { isFree, words }) {
   const article = straight(text);
   const cut = article.search(NOTICES);
   if (cut < 0 && !NOTICES.test(straight(wholePage))) return false;
-  if (words && countWords(text) > words * 0.8) return false;
+
+  // Some pages say how many words the whole article has. Languages without spaces can't be counted this way.
+  const found = article.split(/\s+/).length;
+  if (words && article.length < found * 15) {
+    if (found > words * 0.8) return false;
+    if (found < words * 0.5) return true;
+  }
 
   // Only long paragraphs count after the notice. Short ones there are adverts and lists.
   const readable = cut < 0
@@ -62,4 +68,3 @@ export function isSample(text, wholePage, { isFree, words }) {
 }
 
 const straight = (text) => text.replaceAll('’', "'");
-const countWords = (text) => text.split(/\s+/).length;

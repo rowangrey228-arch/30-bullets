@@ -1,8 +1,10 @@
 import { Worker } from 'node:worker_threads';
 import { SiteError } from '../errors.js';
 
-const TIME_LIMIT = 40_000;
-const MOST_MEMORY = 1024; // In megabytes.
+// The largest real pages took under a second here, and a report of 585 pages took
+// four. A page made to waste time shouldn't get much more than that.
+const TIME_LIMITS = { page: 15_000, pdf: 40_000 };
+const MOST_MEMORY = 512; // In megabytes. A free server at Vercel has 2,048 for everything.
 
 /**
  * Takes a page or PDF apart on a thread of its own. A file made to freeze or
@@ -15,7 +17,7 @@ export function inWorker(job, input, signal) {
       workerData: { job, input },
       resourceLimits: { maxOldGenerationSizeMb: MOST_MEMORY },
     });
-    const timer = setTimeout(() => finish(reject, new SiteError('timeout')), TIME_LIMIT);
+    const timer = setTimeout(() => finish(reject, new SiteError('timeout')), TIME_LIMITS[job]);
     const onLeave = () => finish(reject, signal.reason);
     signal?.addEventListener('abort', onLeave, { once: true });
 

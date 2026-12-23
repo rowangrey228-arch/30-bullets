@@ -11,6 +11,9 @@ const COOKIE_WORDS = /cookie|tracking|personal data|IP address/i;
 const CONSENT_WORDS = /consent|privacy|partner|purpose|preferences|advertis|einwillig|datenschutz|zweck|werbung|confidentialit|finalit|publicit|privacidad|toestemming|samtyck|samtykk/i;
 const GONE_WORDS = /\b404\b|not found|no longer (?:available|exists)|doesn't exist|nicht gefunden|introuvable|no encontrada|não encontrada|non trovata|niet gevonden|見つかりません|找不到|не найдена/i;
 
+// Lines such as "scan_012.jpg" and "35.3K" fill a page about a download, but say nothing.
+const IS_FILE_OR_NUMBER = /^(?:\S+\.\w{3,4}|[\d.,]+\w?)$/;
+
 /** Explains an answer that says it isn't the page, such as "404 Not Found". */
 export function problemWith(status, html, wholePage) {
   if (status >= 200 && status < 300) return null;
@@ -26,7 +29,7 @@ export function problemWith(status, html, wholePage) {
  * Finds out whether the page only stands in front of the real one. These signs
  * appear on normal pages too, so they only count when there is little to read.
  */
-export function findWall({ text, wholePage, html, title, document, url, askedUrl, number }) {
+export function findWall({ text, wholePage, html, title, asksPassword, url, askedUrl, number }) {
   const prose = proseIn(text);
   const place = `${url.hostname}${url.pathname}`;
   const movedTo = (pattern) => pattern.test(place) && !pattern.test(`${askedUrl.hostname}${askedUrl.pathname}`);
@@ -35,8 +38,8 @@ export function findWall({ text, wholePage, html, title, document, url, askedUrl
   if (prose < 3000 && movedTo(CONSENT_ADDRESS)) return 'blocked';
   if (isCookieNotice(text)) return 'blocked';
   if (prose < 600 && isBotCheck(html, `${title}\n${wholePage}`)) return 'blocked';
-  if (prose < 600 && GONE_WORDS.test(`${title}\n${document.querySelector('h1')?.textContent}`)) return 'broken_link';
-  if (prose < 300 && document.querySelector('input[type="password"]')) return 'needs_login';
+  if (prose < 600 && GONE_WORDS.test(title)) return 'broken_link';
+  if (prose < 300 && asksPassword) return 'needs_login';
   // The last part of a long article may well be short.
   return number === 1 && hasTooLittle(text, prose) ? 'no_text' : null;
 }
@@ -53,9 +56,10 @@ function isCookieNotice(text) {
 }
 
 function hasTooLittle(text, prose) {
-  const amount = amountOf(text);
+  const lines = text.split('\n').filter((line) => line && !IS_FILE_OR_NUMBER.test(line));
+  const amount = amountOf(lines.join('\n'));
   if (amount < 200 || (amount < 1000 && prose < 250)) return true;
   // A few sentences that stop with three dots are the start of something longer.
-  const lastProse = text.split('\n').findLast((line) => amountOf(line) >= 80) ?? '';
+  const lastProse = lines.findLast((line) => amountOf(line) >= 80) ?? '';
   return prose < 1000 && /(?:…|\.\.\.)[\])]?$/.test(lastProse);
 }

@@ -47,6 +47,8 @@ export function toText(root) {
     const name = node.localName;
     // Buttons are controls, except where a question in a list of answers is one.
     if (SKIP.has(name) || (name === 'button' && !open.headings)) return false;
+    // The sign beside a heading that links to the heading itself.
+    if (name === 'a' && /^[¶#]$/.test(node.textContent.trim())) return false;
     if (name === 'math') {
       page.write(formulaText(node));
       return false;

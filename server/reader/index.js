@@ -10,9 +10,13 @@ export { checkText };
  */
 export async function readSource(input, { signal, dispatcher } = {}) {
   const link = findLink(input);
-  if (!link) return { kind: 'text', title: null, text: checkText(input), url: null, skippedPages: 0 };
+  if (!link) {
+    return { kind: 'text', title: null, author: null, published: null, text: checkText(input), url: null, skippedPages: 0 };
+  }
 
-  const isGuess = !/https?:\/\//i.test(input);
+  const isGuess = !input.includes('://');
   const source = await readLink(link, { isGuess, signal, dispatcher });
-  return { ...source, text: checkText(source.text) };
+  // Only articles can say who wrote them and when.
+  const { author = null, published = null } = source;
+  return { ...source, author, published, text: checkText(source.text) };
 }

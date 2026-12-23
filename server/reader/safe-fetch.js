@@ -1,5 +1,6 @@
 import dns from 'node:dns';
 import { isIP } from 'node:net';
+import { setTimeout as wait } from 'node:timers/promises';
 import { Agent, fetch } from 'undici';
 import settings from '../../settings.js';
 import { SiteError } from '../errors.js';
@@ -8,12 +9,19 @@ import { isPublicAddress } from './public-address.js';
 
 const WAIT_FOR_ANSWER = 20_000;
 const WAIT_FOR_EVERYTHING = 45_000;
+const LONGEST_PAUSE = 5_000;
 const MOST_REDIRECTS = 10;
 const FIRST_LOOK = 1024;
 
-// Checking a name first and connecting later leaves a gap in which the name can
-// start pointing somewhere else. So the check happens as part of connecting.
-const safeAgent = new Agent({ connect: { lookup: lookUpPublic, timeout: 10_000 }, maxHeaderSize: 65_536 });
+const safeAgent = new Agent({
+  // Checking a name first and connecting later leaves a gap in which the name can
+  // start pointing somewhere else. So the check happens as part of connecting.
+  connect: { lookup: lookUpPublic, timeout: 10_000 },
+  // HTTP/2 puts all visits to a site on one connection, and giving up on one page
+  // (too big, or the visitor left) then breaks the visits after it.
+  allowH2: false,
+  maxHeaderSize: 65_536,
+});
 
 export function lookUpPublic(name, options, done) {
   dns.lookup(name, { ...options, all: true }, (error, found) => {
@@ -46,7 +54,16 @@ export function startVisit({ signal, dispatcher = safeAgent } = {}) {
   const cookies = createCookieJar();
 
   /** Opens one address. It does not follow a redirect, only says where it leads. */
-  async function open(address, { method = 'GET', headers = {}, body } = {}) {
+  async function open(address, options) {
+    const response = await openOnce(address, options);
+    const pause = askedPause(response);
+    if (pause === null) return response;
+    await response.close();
+    await wait(pause, null, { signal }).catch(() => signal.throwIfAborted());
+    return openOnce(address, options);
+  }
+
+  async function openOnce(address, { method = 'GET', headers = {}, body } = {}) {
     const url = new URL(address);
     checkAddress(url);
     const slow = new AbortController();
@@ -125,6 +142,12 @@ export function startVisit({ signal, dispatcher = safeAgent } = {}) {
   }
 
   return { open, follow };
+}
+
+/** Busy sites such as Wikipedia can ask for a few seconds of patience before the next visit. */
+function askedPause({ status, headers }) {
+  const pause = Number(headers.get('retry-after') ?? NaN) * 1000;
+  return status === 429 && pause <= LONGEST_PAUSE ? pause : null;
 }
 
 function whereTo(response, url) {

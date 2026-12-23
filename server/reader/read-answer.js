@@ -86,5 +86,5 @@ async function readPages(bytes, response, { askedUrl, seen, visit, signal }) {
     nextPage = part.nextPage;
   }
   const kind = /(?:^|\.)wikipedia\.org$/.test(response.url.hostname) ? 'wikipedia' : 'article';
-  return { kind, title: page.title, text, skippedPages: 0 };
+  return { kind, title: page.title, author: page.author, published: page.published, text, skippedPages: 0 };
 }

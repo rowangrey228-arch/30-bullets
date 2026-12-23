@@ -62,8 +62,10 @@ function missingFrom(part, whole) {
 
 function readabilityText(html) {
   try {
-    // Readability changes the page it reads, so it gets a copy of its own.
-    const result = new Readability(openPage(html), { serializer: (part) => part }).parse();
+    // Readability changes the page it reads, so it gets a copy of its own. The old
+    // <font> makes it split a paragraph in two, so that becomes a <span> first.
+    const copy = openPage(html.replace(/<(\/?)font\b/gi, '<$1span'));
+    const result = new Readability(copy, { serializer: (part) => part }).parse();
     return result?.content ? toText(result.content) : '';
   } catch {
     return ''; // It gives up on some broken pages. The other way still works there.

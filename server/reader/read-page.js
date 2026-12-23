@@ -3,6 +3,7 @@ import { amountOf } from './amounts.js';
 import { toText } from './html-to-text.js';
 import { findNextPage } from './next-page.js';
 import { openPage } from './open-page.js';
+import { findByline } from './page-byline.js';
 import { readNotes } from './page-notes.js';
 import { findTitle } from './page-title.js';
 import { isSample } from './paywalls.js';
@@ -11,9 +12,9 @@ import { findWall, problemWith } from './walls.js';
 import { findWikiArticle, readWikiArticle } from './wikipedia.js';
 
 /**
- * Reads one web page. Returns its title and text, with the address of the next
- * part if the article goes on there, or { goTo } when the page only points to
- * another address. Anything that isn't the real page throws.
+ * Reads one web page. Returns its title, author, date and text, with the address
+ * of the next part if the article goes on there, or { goTo } when the page only
+ * points to another address. Anything that isn't the real page throws.
  */
 export function readPage({ html, status, url: address, askedUrl, seen = [], first = address, number = 1 }) {
   const url = new URL(address);
@@ -23,7 +24,7 @@ export function readPage({ html, status, url: address, askedUrl, seen = [], firs
 
   const goTo = pointsTo(document, url, wholePage);
   if (goTo && !seen.includes(goTo)) return { goTo };
-  const problem = problemWith(status, html, wholePage);
+  const problem = problemWith(status, html, `${document.title}\n${wholePage}`);
   if (problem) throw problem;
 
   const wikiArticle = findWikiArticle(document);
@@ -34,15 +35,22 @@ export function readPage({ html, status, url: address, askedUrl, seen = [], firs
   const title = findTitle(document, url, notes.headline);
   const isOneArticle = notes.isArticle || document.querySelectorAll('article').length === 1;
   const nextPage = isOneArticle ? findNextPage(document, new URL(first), number) : null;
+  const byline = isOneArticle ? findByline(document, url, notes.works) : {};
+  const heading = document.querySelector('h1')?.textContent ?? '';
+  const asksPassword = document.querySelector('input[type="password"]') !== null;
+
+  // From here on the document loses everything around the article.
   const picked = pickArticle(document, html);
   if (isSample(picked, wholePage, notes)) throw new SiteError('paywalled');
 
   // Some pages show their text only after running scripts, but carry a full copy for search engines.
   const copy = /<\w+[^>]*>/.test(notes.body) ? toText(openPage(notes.body).body) : notes.body;
   const text = copy.length > picked.length * 1.3 ? copy : picked;
-  const wall = findWall({ text, wholePage, html, title, document: openPage(html), url, askedUrl: new URL(askedUrl), number });
+  const wall = findWall({
+    text, wholePage, html, title: `${title}\n${heading}`, asksPassword, url, askedUrl: new URL(askedUrl), number,
+  });
   if (wall) throw new SiteError(wall);
-  return { title, text, nextPage };
+  return { title, ...byline, text, nextPage };
 }
 
 /** Where a page sends its visitors by itself: an instant refresh, or the full version of a short AMP page. */

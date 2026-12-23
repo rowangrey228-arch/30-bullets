@@ -1,0 +1,40 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { decodeText } from '../../server/reader/decode.js';
+import { readSource } from '../../server/reader/index.js';
+import { fakeWeb } from './fake-web.js';
+
+const bytes = (...values) => Buffer.from(values);
+const joined = (...parts) => Buffer.concat(parts.map((part) => (typeof part === 'string' ? Buffer.from(part, 'latin1') : part)));
+
+test('a page is read in the alphabet it was written in', () => {
+  const cyrillic = bytes(0xCF, 0xF7, 0xE5, 0xEB, 0xFB); // "Пчелы" (bees) in windows-1251.
+  const japanese = bytes(0x96, 0x49); // "蜂" (bee) in Shift_JIS.
+  assert.equal(decodeText(cyrillic, 'text/html; charset=windows-1251'), 'Пчелы');
+  assert.equal(decodeText(joined('<meta charset="windows-1251">', cyrillic)), '<meta charset="windows-1251">Пчелы');
+  assert.match(decodeText(joined('<meta http-equiv="Content-Type" content="text/html; charset=Shift_JIS">', japanese)), /蜂$/);
+  assert.match(decodeText(joined('<?xml version="1.0" encoding="shift_jis"?>', japanese)), /蜂$/);
+  // With nothing said, old pages are usually Western European: curly quotes and all.
+  assert.equal(decodeText(bytes(0x93, 0x63, 0x61, 0x66, 0xE9, 0x94)), '“café”');
+});
+
+test('real UTF-8 wins over a wrong name, and unknown names do no harm', () => {
+  assert.equal(decodeText(Buffer.from('Bienenstöcke 🐝'), 'text/html; charset=iso-8859-1'), 'Bienenstöcke 🐝');
+  assert.equal(decodeText(Buffer.from('Bienenstöcke'), 'text/html; charset=no-such-alphabet'), 'Bienenstöcke');
+  assert.equal(decodeText(bytes(0x63, 0x61, 0x66, 0xE9), 'text/html; charset=no-such-alphabet'), 'café');
+});
+
+test('a mark at the start of the file beats everything else', () => {
+  assert.equal(decodeText(joined(bytes(0xEF, 0xBB, 0xBF), Buffer.from('蜂')), 'text/html; charset=windows-1251'), '蜂');
+  assert.equal(decodeText(joined(bytes(0xFF, 0xFE), Buffer.from('蜂蜜', 'utf16le'))), '蜂蜜');
+  assert.equal(decodeText(joined(bytes(0xFE, 0xFF), Buffer.from('蜂蜜', 'utf16le').swap16())), '蜂蜜');
+});
+
+test('the alphabet survives the whole way from the site to the text', async () => {
+  const sentence = 'Los panales están llenos de miel y las abejas vuelven al atardecer. '.repeat(5);
+  const page = `<title>Señales</title><article><h1>Señales</h1><p>${sentence}</p></article>`;
+  const web = fakeWeb({ 'https://example.com/': { type: 'text/html; charset=ISO-8859-1', body: Buffer.from(page, 'latin1') } });
+  const { title, text } = await readSource('https://example.com/', { dispatcher: web.dispatcher });
+  assert.equal(title, 'Señales');
+  assert.match(text, /están llenos/);
+});

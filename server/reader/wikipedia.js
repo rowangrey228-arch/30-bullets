@@ -25,6 +25,7 @@ const SEE_ALSO = new Set([
   '参见', '參見', '参看', '另见', '另見', '相關條目', '相关条目', '같이 보기', 'ดูเพิ่ม',
 ]);
 
+const REFERENCES = 'ol.references, .references, .reflist, .listaref, .mw-references-wrap';
 const HEADINGS = 'h2, h3, h4, h5, h6, .mw-heading';
 const SOURCES = 'a.external, cite, .citation, .mw-magiclink, a[href*="BookSources"], a[href*="ISBN"]';
 
@@ -38,28 +39,41 @@ export function readWikiArticle(article, document) {
   for (const formula of article.querySelectorAll('.mwe-math-element')) {
     formula.replaceWith(document.createTextNode(` ${formulaText(formula)} `));
   }
+  const withReferences = new Set(sectionsOf(article).filter(hasReferences).map(([heading]) => heading));
   for (const node of article.querySelectorAll(NOT_THE_ARTICLE)) node.remove();
-  for (const section of closingSections(article)) for (const node of section) node.remove();
-  const title = document.querySelector('#firstHeading, h1')?.textContent.trim();
+  for (const section of closingSections(article, withReferences)) for (const node of section) node.remove();
+  const title = document.querySelector('#firstHeading, h1')?.textContent.replace(/\s+/g, ' ').trim();
   return { title: title || null, text: toText(article) };
 }
 
 /** The lists of sources and links after the last section with real text in it. */
-function closingSections(article) {
-  const sections = [];
+function closingSections(article, withReferences) {
+  const sections = sectionsOf(article);
   const sizes = measure(article);
-  for (const node of partsOf(article)) {
-    if (/^h2$/.test(node.localName) || node.matches('.mw-heading2')) sections.push([node]);
-    else sections.at(-1)?.push(node);
-  }
   const closing = [];
-  while (sections.length && (isAppendix(sections.at(-1)) || !hasContent(sections.at(-1)))) closing.push(sections.pop());
-  return closing.filter(isAppendix);
+  while (sections.length && (isAppendix(sections.at(-1)) || !hasContent(sections.at(-1)))) closing.unshift(sections.pop());
+  // Whatever stands after the list of references is about sources too, such as a plain list of books.
+  const first = closing.findIndex(([heading]) => withReferences.has(heading));
+  return closing.filter((section, index) => isAppendix(section) || (first >= 0 && index > first));
 
   function hasContent([, ...parts]) {
     return parts.some((part) => part.matches('table') || part.querySelector('table')
       || [part, ...part.querySelectorAll('p')].some((one) => one.localName === 'p' && sizes.get(one).letters > 150));
   }
+}
+
+/** The article cut at its main headings. Each section starts with its heading. */
+function sectionsOf(article) {
+  const sections = [];
+  for (const node of partsOf(article)) {
+    if (node.localName === 'h2' || node.matches('.mw-heading2')) sections.push([node]);
+    else sections.at(-1)?.push(node);
+  }
+  return sections;
+}
+
+function hasReferences(section) {
+  return section.some((node) => node.matches(REFERENCES) || node.querySelector(REFERENCES));
 }
 
 /** The headings and blocks of an article, even where a skin wraps every section in a box. */

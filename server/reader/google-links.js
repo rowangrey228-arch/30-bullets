@@ -26,8 +26,6 @@ function unwrapOnce(url) {
 
   if (hostname.endsWith('.translate.goog')) return fromTranslated(url);
   if (hostname.endsWith('.cdn.ampproject.org')) return fromPath(/^\/[a-z]+\/(s\/)?(.+)/, url);
-  if (hostname === 'www.youtube.com' && pathname === '/redirect') return linkIn('q');
-  if (hostname === 'consent.youtube.com') return linkIn('continue');
 
   const google = GOOGLE.exec(hostname);
   if (!google) return null;

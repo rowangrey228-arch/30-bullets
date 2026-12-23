@@ -18,9 +18,9 @@ for (const input of positionals) {
   const seconds = () => `${((Date.now() - started) / 1000).toFixed(1)} s`;
   console.log(`\n── ${input}`);
   try {
-    const { kind, title, text, url, skippedPages } = await readSource(input, { dispatcher });
+    const { kind, title, author, published, text, url, skippedPages } = await readSource(input, { dispatcher });
     console.log(`${kind} · ${text.length} characters · ${seconds()}${skippedPages ? ` · ${skippedPages} pages skipped` : ''}`);
-    console.log(`title: ${title}\nurl:   ${url}`);
+    console.log(`title: ${title}\nby:    ${author} · ${published}\nurl:   ${url}`);
     console.log(`start: ${text.slice(0, 300).replace(/\s+/g, ' ')}\nend:   ${text.slice(-200).replace(/\s+/g, ' ')}`);
     if (save) {
       await mkdir(save, { recursive: true });
