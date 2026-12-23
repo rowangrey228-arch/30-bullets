@@ -11,10 +11,10 @@ const RAISED = 0.15;         // its lens starts raised, which shows more sky and
 // The way through space: once the camera has sunk by d below WAY_TOP, it is at
 // WAY[0] + WAY[1] d + WAY[2] d² + WAY[3] d³ (first x, then z). So it glides forward,
 // dives through the clouds and levels out below them, in a gentle bend to the left
-// and back to the right. cloud-shape.glsl keeps the clouds WAY_WIDTH away from it.
+// and back to the right. cloud-shape.js keeps the clouds away from exactly such a
+// curve, so it can't have more than these four parts.
 export const WAY = [new Vector2(0, 0.0125), new Vector2(0, -3), new Vector2(-0.19, 0.89), new Vector2(0.043, -0.132)];
 export const WAY_TOP = 2.75;
-export const WAY_WIDTH = 0.75;
 
 // After every tenth of the way to REST: how high the camera is. The tops of the clouds
 // reach from 1 to 2, their undersides lie at -0.15.
