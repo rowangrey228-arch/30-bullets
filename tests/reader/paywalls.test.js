@@ -37,7 +37,9 @@ test('the first lines in front of a paywall are recognized in many languages', (
   for (const notice of [
     'Subscribe to continue reading', 'Already a subscriber? Log in to keep reading.', 'This article is for subscribers only.',
     'Create a free account to read the full story.', "You've reached your limit of free articles.",
-    'This post is for paid subscribers', 'Become a supporter to unlock the rest of this piece.', 'Get full access to this article', 'This is a preview of subscription content',
+    'Keep reading with a 7-day free trial', 'To continue reading, please log in or register.', 'Keep reading for $1. Subscribe today.',
+    'Registered users can read the full article', 'Become a member to read this story', 'To read the full text of this article, purchase access.',
+    'This episode is only available to paid subscribers of The Daily Bee', 'This post is for paid subscribers', 'Become a supporter to unlock the rest of this piece.', 'Get full access to this article', 'This is a preview of subscription content',
     'Nur für Abonnenten', 'Jetzt anmelden und weiterlesen', 'Um diesen Artikel zu lesen, brauchen Sie ein Abo.',
     'Cet article est réservé aux abonnés', 'Il vous reste 72.5% de cet article à lire', 'Abonnez-vous pour lire la suite',
     'Contenido exclusivo para suscriptores', 'Suscríbete para seguir leyendo', 'Conteúdo exclusivo para assinantes',
@@ -58,6 +60,16 @@ test('an open article that only advertises a subscription is read', () => {
   ]) assert.ok(read(story(12, `<div class="offer"><p>${advert}</p></div>`)).text, advert);
   // Even the exact words are fine at the end of a long text, as some sites leave them in.
   assert.ok(read(story(120, '<div class="offer"><p>Subscribe to continue reading</p></div>')).text);
+});
+
+test('sentences that ask for nothing are not taken for a notice', () => {
+  for (const sentence of [
+    'Read this article before you buy a hive.', 'If you want to buy a good lock, keep reading.', 'Keep reading to find out how to sign up for the race.',
+    'They removed the subscription prompt. All three of these fixes let them continue reading.', 'Keep reading for a full account of that night.',
+    'Read the full report of the clinical trial in The Lancet.', 'Read the full story of how one family member after another joined the team.',
+    'You can read the full story in our May issue. A new law makes sellers pay a deposit.', 'A member of the crew stayed up to read the full report.',
+    'Read the full text of the law and take into account what the towns asked for.', 'Members of parliament had one night to read the full report.',
+  ]) assert.ok(read(story(12, `<p>${sentence}</p>`)).text, sentence);
 });
 
 test('when a page says how long the article is, that settles it', () => {

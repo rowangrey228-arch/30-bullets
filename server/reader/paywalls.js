@@ -1,17 +1,21 @@
 import { proseIn } from './amounts.js';
 
-// What sites write where a free sample ends. A plain "Subscribe" button is not
-// enough, because open articles have those too.
-const ASK = "(?:subscri|sign (?:in|up)|log ?in|regist|account|member|trial|purchase|\\bbuy\\b|\\bpay\\b)";
+// What sites write where a free sample ends: what they ask for, joined with what it opens.
+// A plain "Subscribe" button is not enough, because open articles have those too.
+const ASK = '(?:subscri|\\bsign(?:ing)? (?:in|up)|\\blog ?in|\\bregist(?:er\\b|ering|ration|ered (?:user|reader|member))'
+  + '|(?<!into )account(?! of)|membership|\\bmembers(?= only| can)|\\bjoin (?:now|today)|(?:\\ba|for|our) (?:(?:registered|premium|paid|paying) )?members?\\b(?! (?:of|state))'
+  + '|(?:free|day|week|month|your) trial|trial (?:subscri|member)|purchase|\\bbuy\\b|\\bpay\\b)';
+const READ = '(?:(?:continue|keep|finish) reading|(?:unlock|access|read|view) (?:the )?(?:full|whole|entire|complete|rest of (?:the|this)|this) '
+  + '(?:article|story|post|text|report|content))';
+// Both stand in one sentence. "Read this article before you buy a hive" asks for nothing, and neither does "If you want to buy one, keep reading".
+const between = (most) => `(?:(?!\\b(?:before|if|how|who|which|when|here)\\b)[^\\n.]|\\.(?=\\S)){0,${most}}`;
 const NOTICES = new RegExp([
   // English
-  `${ASK}[^\\n]{0,60}\\b(?:continue|keep|finish) reading`,
-  `\\b(?:continue|keep|finish) reading[^\\n]{0,60}${ASK}`,
+  `${ASK}${between(60)}(?:\\b(?:to|and|or|can|you)|[:!|&–—-])\\s*${READ}`,
+  `\\b${READ}${between(80)}(?:\\. (?:\\w+ ){0,2})?${ASK}`,
   'continue reading this post for free',
-  '(?:article|story|post|content|page|column|newsletter|episode) is (?:\\w+ ){0,3}(?:for|to) (?:\\S+ ){0,4}(?:subscribers|members)(?! of)',
+  '(?:article|story|post|content|page|column|newsletter|episode) is (?:\\w+ ){0,3}(?:for|to) (?:\\S+ ){0,4}(?:subscribers|members(?! of))',
   '(?:subscriber|member)s?[- ](?:only|exclusive) (?:article|story|content|post)',
-  `(?:unlock|access|read|view) (?:the )?(?:full|whole|entire|complete|rest of (?:the|this)|this) (?:article|story|post|text|report|content)[^\\n]{0,80}${ASK}`,
-  `${ASK}[^\\n]{0,60}(?:unlock|access|read|view) (?:the )?(?:full|whole|entire|complete|rest of (?:the|this)|this) (?:article|story|post|text|report|content)`,
   'unlock (?:the rest of )?this (?:article|story|post|piece|essay|interview|newsletter|content)',
   'preview of (?:subscription|premium|subscriber|member) content',
   'access through your institution|(?:rent|buy|purchase) (?:or buy )?this article|get full access to this article',
