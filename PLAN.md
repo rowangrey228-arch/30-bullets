@@ -34,6 +34,8 @@ readSource(input, {
 }) → Promise<{
   kind,         // 'text' | 'article' | 'wikipedia' | 'pdf' | 'document'
   title,        // string or null
+  author,       // who wrote an article, only if the page says so, otherwise null
+  published,    // its date as 'YYYY-MM-DD', only if the page says so, otherwise null
   text,         // plain text, never shortened
   url,          // the real page after all redirects, or null for pasted text
   skippedPages, // for PDFs: how many pages had no text to read, otherwise 0
@@ -45,7 +47,7 @@ Any problem throws `new SiteError(code)` with a code from `words.errors` in `set
 **`writeSummary(source, options)`** in `server/writer/index.js`
 
 ```js
-writeSummary({ title, text }, {
+writeSummary({ title, author, published, url, text }, {
   onStage,      // (stage) => void, called with 'writing' or 'checking'
   signal,
 }) → Promise<{

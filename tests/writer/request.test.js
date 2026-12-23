@@ -74,6 +74,22 @@ test('a hostile source stays inside its marks, unchanged', async () => {
   assert.ok(!again.message.includes(mark), 'the mark must be new every time');
 });
 
+test('who wrote an article, when and where go along with it', async () => {
+  const source = {
+    kind: 'article', title: 'Bees', author: 'Karl Frisch', published: '2026-12-07', text: 'On Monday, bees danced.',
+    url: 'https://news.example/bees?from=mail#top', skippedPages: 0,
+  };
+  const about = (message) => message.split('\n').slice(2, -2).join('\n');
+  assert.equal(
+    about((await sentFor(source)).message),
+    'Title: Bees\nAuthor: Karl Frisch\nPublished: Monday, December 7, 2026\nAddress: https://news.example/bees\n',
+  );
+  assert.equal(
+    about((await sentFor({ ...source, title: null, author: null, published: null })).message),
+    'Address: https://news.example/bees\n',
+  );
+});
+
 test('dollar signs, stars and other special signs arrive unchanged', async () => {
   const text = 'It cost $1, $& and $$ - *not* "£2" \\n <b>-5°C</b> 蜜蜂 🐝';
   assert.ok((await sentFor({ title: null, text })).message.includes(`>\n${text}\n</`));

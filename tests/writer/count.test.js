@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, test } from 'node:test';
 import { writeSummary } from '../../server/writer/index.js';
+import settings from '../../settings.js';
 import { answerWith, savedAnswer, startFakeClaude } from '../helpers/fake-claude.js';
 
 const source = { title: 'The dance of the bees', text: 'A long article about bees.' };
@@ -115,7 +116,8 @@ test('if the second try fails and the first was useless, the first still cost mo
 test('an answer without a title gets the one of the source', async () => {
   const bullets = savedAnswer('honey-bees').split('\n').slice(2).join('\n');
   assert.equal((await summarize(answerWith(bullets))).title, 'The dance of the bees');
-  assert.equal((await writeSummary({ title: null, text: 'Bees.' })).title, '');
+  assert.equal((await writeSummary({ title: null, text: 'Bees.' })).title, settings.words.pastedText);
+  assert.equal((await writeSummary({ title: null, text: 'Bees.', url: 'https://bees.example/a' })).title, 'bees.example');
 });
 
 test('one fake Claude can answer several sources', async () => {

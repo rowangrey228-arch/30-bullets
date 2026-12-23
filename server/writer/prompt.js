@@ -19,16 +19,32 @@ export async function systemPrompt() {
  * the end of the source and then give Claude orders. They can't know the random
  * code in the marks, so they can't write the real one.
  */
-export function userMessage({ title, text }, reminder) {
+export function userMessage({ text, ...facts }, reminder) {
   const mark = `source-${randomUUID()}`;
+  const about = aboutSource(facts);
   const message = [
     `The source is everything between <${mark}> and </${mark}>.`,
     `<${mark}>`,
-    ...(title ? [`Title: ${title}`, ''] : []),
+    ...(about.length ? [...about, ''] : []),
     text,
     `</${mark}>`,
     ...(reminder ? ['', reminder] : []),
   ].join('\n');
   // Claude refuses a message with half an emoji in it, which some pages contain.
   return message.toWellFormed();
+}
+
+/**
+ * What stands around a text rather than in it. Without it, Claude can't say whose
+ * opinion an essay is, or which day an article means by "on Monday".
+ */
+function aboutSource({ title, author, published, url }) {
+  const day = published && new Date(published).toLocaleDateString('en-US', { dateStyle: 'full', timeZone: 'UTC' });
+  const address = url && new URL(url);
+  return [
+    title && `Title: ${title}`,
+    author && `Author: ${author}`,
+    day && `Published: ${day}`,
+    address && `Address: ${address.origin}${address.pathname}`,
+  ].filter(Boolean);
 }

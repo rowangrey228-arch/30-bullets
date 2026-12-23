@@ -1,3 +1,4 @@
+import settings from '../../settings.js';
 import { askClaude } from './claude.js';
 import { problem } from './problems.js';
 import { readAnswer } from './read-answer.js';
@@ -54,7 +55,7 @@ function reminderAbout({ bullets, cutOff }) {
 
 function toSummary(answer, source) {
   return {
-    title: answer.title || source.title || '',
+    title: answer.title || source.title || (source.url ? new URL(source.url).hostname : settings.words.pastedText),
     bullets: answer.bullets,
     note: answer.note,
     complete: isRight(answer),
