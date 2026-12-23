@@ -2,10 +2,10 @@
 // tool that appears with the galaxy.
 import { device } from './device.js';
 import { guessLevel, levels, watchSpeed } from './quality.js';
-import { startZoom } from './zoom.js';
+import { startZoom, TOOL_READY } from './zoom.js';
 
-const TITLE_GONE = [0.03, 0.17];     // from where to where the words over the sky fade out
-const TOOL_HERE = [0.76, 0.96];      // and the tool fades in
+const TITLE_GONE = [0.03, 0.17];        // from where to where the words over the sky fade out
+const TOOL_HERE = [0.76, TOOL_READY];   // and the tool fades in
 
 const page = document.documentElement;
 const find = (id) => document.getElementById(id);
@@ -99,7 +99,7 @@ export async function startJourney({ onFail }) {
     tool.style.setProperty('--here', here);
     const away = here <= 0;
     // Nobody should type into something that has just disappeared.
-    if (away && !tool.classList.contains('away') && tool.contains(document.activeElement) && zoom.target < 0.7) {
+    if (away && !tool.classList.contains('away') && tool.contains(document.activeElement) && zoom.target < depth) {
       document.activeElement.blur();
     }
     tool.classList.toggle('away', away);
