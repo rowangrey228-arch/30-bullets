@@ -20,6 +20,11 @@ export class Problem extends Error {
   }
 }
 
+/** For when something didn't arrive: the problem `code`, or simply that the visitor is offline. */
+export function notArrived(code) {
+  return new Problem(navigator.onLine ? code : 'offline');
+}
+
 export async function askForSummary(request, { signal, onStage }) {
   const { length } = request.input;
   if (!request.input.trim()) throw new Problem('empty');
@@ -46,9 +51,9 @@ export async function askForSummary(request, { signal, onStage }) {
     }
   } catch (error) {
     if (error instanceof Problem || error.name === 'AbortError') throw error;
-    throw new Problem(navigator.onLine ? 'unknown' : 'offline');
+    throw notArrived('unknown');
   }
-  throw new Problem(navigator.onLine ? 'unknown' : 'offline');
+  throw notArrived('unknown');
 }
 
 async function* readLines(body) {

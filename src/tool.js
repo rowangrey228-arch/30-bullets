@@ -2,7 +2,7 @@
 // about the 3D background. It only announces what it is doing, so that the
 // background can react: <html data-tool> is "idle", "working" or "done".
 import settings from '../settings.js';
-import { askForSummary, Problem } from './ask.js';
+import { askForSummary, notArrived, Problem } from './ask.js';
 import { fill } from './words.js';
 
 const { words } = settings;
@@ -167,7 +167,8 @@ function sourceLabel({ url, name }) {
 }
 
 async function readPdfFile(file, signal) {
-  const { readPdfFile: read } = await import('./pdf.js');
+  // This part of the site only loads now. It is gone if the site was updated while the page was open.
+  const { readPdfFile: read } = await import('./pdf.js').catch(() => { throw notArrived('not_loaded'); });
   const { title, text, skippedPages } = await read(file, signal);
   return { input: text, file: { name: file.name, title, skippedPages } };
 }

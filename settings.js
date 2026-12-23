@@ -94,6 +94,7 @@ export default {
       owner_fix: 'This site needs a fix from its owner. Please come back later.',
       timeout: 'That took too long. Try again, or paste the text instead.',
       offline: 'You seem to be offline. Check your connection and try again.',
+      not_loaded: 'Part of this page didn\'t load. Reload the page and try again.',
       unknown: 'Something went wrong. Try again.',
     },
   },

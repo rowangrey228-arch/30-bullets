@@ -263,6 +263,32 @@ await check('when the connection is lost, it says so', async (page) => {
   assert.equal(await problem(page), words.errors.offline);
 }, { allow: /ERR_INTERNET_DISCONNECTED/ });
 
+await check('offline, a PDF says so as well', async (page) => {
+  await page.locator('#pdf').setInputFiles(PDF);
+  await page.context().setOffline(true);
+  await go(page);
+  await page.waitForFunction(() => document.querySelector('#problem').textContent);
+  assert.equal(await problem(page), words.errors.offline);
+}, { allow: /ERR_INTERNET_DISCONNECTED/ });
+
+for (const [part, address] of [['its reader', /pdf\.worker/], ['a table of letters', /\/cmaps\//]]) {
+  await check(`a PDF says so when ${part} can't be loaded, and works at the next try`, async (page) => {
+    let isDown = true;
+    await page.route(address, (route) => (isDown ? route.abort() : route.continue()));
+    // The last line says "日本語の文章です。" in a font that needs such a table.
+    const japanese = { text: Buffer.from('93fa967b8cea82cc95b68fcd82c582b78142', 'hex'), font: 'japanese', x: 72, y: 300 };
+    await page.locator('#pdf').setInputFiles({ ...PDF, buffer: makePdf([[...lines(Array(8).fill(TEXT.slice(0, 71))), japanese]]) });
+    await go(page);
+    await page.waitForFunction(() => document.querySelector('#problem').textContent);
+    assert.equal(await problem(page), words.errors.not_loaded);
+    isDown = false;
+    await pause(page);
+    await go(page);
+    await page.locator('#bullets li').first().waitFor();
+    assert.ok(claude.requests.at(-1).body.messages[0].content.includes('日本語の文章です。'));
+  }, { allow: /ERR_FAILED/ });
+}
+
 await check('a visitor can make one summary after another', async (page) => {
   for (let i = 0; i < 25; i += 1) {
     await page.getByLabel(words.boxLabel).fill(TEXT);

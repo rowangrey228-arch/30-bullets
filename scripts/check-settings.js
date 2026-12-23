@@ -51,7 +51,7 @@ const WORDS = [
   'errors.private_address', 'errors.paywalled', 'errors.needs_login', 'errors.blocked', 'errors.no_text',
   'errors.wrong_type', 'errors.google_search', 'errors.scanned_pdf', 'errors.locked_pdf', 'errors.broken_pdf',
   'errors.claude_busy', 'errors.claude_declined', 'errors.claude_failed', 'errors.out_of_budget', 'errors.not_set_up', 'errors.owner_fix',
-  'errors.timeout', 'errors.offline', 'errors.unknown',
+  'errors.timeout', 'errors.offline', 'errors.not_loaded', 'errors.unknown',
 ];
 for (const word of WORDS) {
   const [name, ...blanks] = word.split(' ');
