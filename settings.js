@@ -136,7 +136,7 @@ export default {
   // These two fonts come with the site. To use others, pick them at
   // fonts.google.com and write their names here exactly as Google does.
   fonts: {
-    title: 'Red Hat Display',      // The big name in the sky.
+    title: 'Chakra Petch',         // The big name in the sky.
     headline: 'Noto Serif Display',   // The headlines in the tool.
     body: 'Hanken Grotesk',           // Everything else.
   },
