@@ -199,9 +199,14 @@ h1 {
   /* Room for the dots on an Ü and the tails of a g or J, which would lose their color without it. */
   padding: 0.2em 0.06em calc(0.2em + 0.5rem);
   margin: -0.2em -0.06em calc(-0.2em - 0.5rem);
-  color: transparent;
-  /* The places of the three colors take that room into account. */
-  background: linear-gradient(170deg, white 0.207em, var(--text) calc(45% + 0.109em - 0.222rem), color-mix(in srgb, var(--accent) 80%, white) calc(100% - 0.01em - 0.492rem)) text;
+}
+/* Browsers from before 2024 can't fill letters with a background, and show them in one color. */
+@supports (background: linear-gradient(color-mix(in srgb, red, red), red) text) {
+  .panel h2 {
+    color: transparent;
+    /* The places of the three colors take that room into account. */
+    background: linear-gradient(170deg, white 0.207em, var(--text) calc(45% + 0.109em - 0.222rem), color-mix(in srgb, var(--accent) 80%, white) calc(100% - 0.01em - 0.492rem)) text;
+  }
 }
 .intro { margin: 0.9rem 0 1.5rem; color: var(--faint); font-size: 1.1rem; }
 
@@ -268,6 +273,13 @@ textarea:focus-visible {
 .main:active, .quiet:active { transform: scale(0.97); transition-duration: 0.05s; }
 .main:active { box-shadow: inset 0 3px 8px rgb(90 40 0 / 0.55); }
 .unseen:focus-visible + .quiet { outline: 2px solid var(--bright); outline-offset: 4px; }
+
+/* Browsers from before 2023 can't mix colors, and get plain ones. */
+@supports not (color: color-mix(in srgb, red, red)) {
+  :root { --faint: var(--text); --bright: var(--accent); }
+  .panel { background: var(--background); }
+  .main { background: var(--accent); color: var(--background); }
+}
 
 .chosen { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.8rem; overflow-wrap: anywhere; }
 .status:not(:empty), .problem:not(:empty) { margin-top: 1.1rem; }

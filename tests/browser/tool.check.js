@@ -339,6 +339,32 @@ for (const [part, address] of [['its reader', /pdf\.worker/], ['a table of lette
   }, { allow: /ERR_FAILED/ });
 }
 
+// Older browsers skip what they don't know, so here the page gets a style sheet with words that nobody knows.
+for (const [year, forget] of [
+  [2023, (css) => css.replace(/\) ?text(?=[;})])/g, ') unknown')],
+  [2022, (css) => css.replaceAll('color-mix(', 'unknown(')],
+]) {
+  await check(`a browser from ${year} shows headlines, a dark panel and a gold button`, async (page) => {
+    await page.route('**/*.css', async (route) => {
+      const response = await route.fetch();
+      const css = await response.text();
+      assert.notEqual(forget(css), css);
+      await route.fulfill({ response, body: forget(css) });
+    });
+    await page.reload();
+    const parts = await page.evaluate(() => ['.panel', '.panel h2', '.main'].map((part) => {
+      const { color, backgroundColor, backgroundImage } = getComputedStyle(document.querySelector(part));
+      const isClear = 'rgba(0, 0, 0, 0)';
+      return { part, hasWords: color !== isClear, hasBackground: backgroundColor !== isClear || backgroundImage !== 'none' };
+    }));
+    assert.deepEqual(parts, [
+      { part: '.panel', hasWords: true, hasBackground: true },
+      { part: '.panel h2', hasWords: true, hasBackground: false },
+      { part: '.main', hasWords: true, hasBackground: true },
+    ]);
+  });
+}
+
 await check('a visitor can make one summary after another', async (page) => {
   for (let i = 0; i < 25; i += 1) {
     await page.getByLabel(words.boxLabel).fill(TEXT);
