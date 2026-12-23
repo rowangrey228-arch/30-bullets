@@ -72,10 +72,10 @@ test('on the way down the light changes evenly, and stays cold', () => {
   }
 });
 
-test('below the clouds nothing of the night is left over the galaxy', () => {
-  for (let at = 0.75; at <= 1; at += 0.001) {
+test('the moon is gone before space opens, and then nothing of the night is left over the galaxy', () => {
+  for (let at = 0; at <= 1; at += 0.001) {
     const { open, day } = cameraAt(at).colors;
-    assert.equal(open, 1, `open at ${at}`);
-    assert.equal(day, 0, `day at ${at}`);
+    if (open > 0) assert.equal(day, 0, `day at ${at}`);
+    if (at > 0.7501) assert.equal(open, 1, `open at ${at}`);
   }
 });

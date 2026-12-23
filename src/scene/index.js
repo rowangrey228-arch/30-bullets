@@ -1,6 +1,6 @@
 // The whole background: sky, clouds, glass, title, galaxy and stars. The page calls
 // `draw` for every frame and says how deep the camera is.
-import { MathUtils, Matrix3, Vector2, Vector3, Vector4, WebGLRenderer } from 'three';
+import { DataTexture, MathUtils, Matrix3, Vector2, Vector3, Vector4, WebGLRenderer } from 'three';
 import settings from '../../settings.js';
 import { cameraAt, lookAlong } from './camera.js';
 import { CloudLight } from './cloud-light.js';
@@ -34,6 +34,8 @@ const TITLE_END = 0.24;       // deeper than this the sign is out of view
 const TITLE_RISES = 1;        // how far it has glided up at depth 0.1. After that it goes faster and faster
 
 const value = (of) => ({ value: of });
+const noClouds = new DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1);
+noClouds.needsUpdate = true;
 
 const backdropWithParts = Object.entries({
   space: spaceShader, tone: toneShader, sky: skyShader, moon: moonShader, 'night-stars': nightStarsShader,
@@ -180,7 +182,10 @@ export async function startScene(canvas, { level, titleStyle }) {
         if (shared.titleShown.value > 0) glass.draw(renderer);
       }
       shared.cloudy.value = cloudy;
-      (cloudy ? withSky : onlySpace).draw(renderer);
+      // Below the clouds the dark sky stays a little longer, until space has fully opened.
+      const skyShows = Boolean(clouds) && shared.open.value < 1;
+      if (skyShows && !cloudy) shared.clouds.value = noClouds;
+      (skyShows ? withSky : onlySpace).draw(renderer);
 
       if (spaceShows) {
         stars.uniforms.travel.value = travel;

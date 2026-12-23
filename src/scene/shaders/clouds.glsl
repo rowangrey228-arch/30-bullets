@@ -21,7 +21,6 @@ uniform vec2 finest;        // size of a finished pixel at distance 1, and what 
 uniform float turn;         // from 0 to 1, new in every frame, so the grain differs every frame
 uniform int steps;          // how many steps a ray may take
 uniform vec3 sunlight;
-uniform vec4 moonPlace;     // the direction to the middle of the moon, and its radius at distance 1
 uniform vec3 shadeHigh;
 uniform vec3 shadeLow;
 uniform vec3 titleAt;       // where the title stands,

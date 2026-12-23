@@ -1,19 +1,15 @@
-// Paints the clouds that are too far away to fly through: small ones deep down in the gaps, and very
-// thin ones high up in the sky. Both are flat pictures seen from straight above, and repeat without a seam.
-//   first turn    red = how high the deep clouds reach, green = the high clouds, blue = streaks in the haze
-//   second turn   red = how much the deep clouds hide, green = how much light is on them, blue and alpha = green and blue from before
+// Paints the clouds that are too far away to fly through, seen from straight above:
+//   red     how much the large soft shapes deep down hide
+//   green   how much light is on them
+//   blue    the very thin clouds high up in the sky
+// The picture repeats without a seam.
 precision highp float;
 precision highp int;
 
 in vec2 uv;
 out vec4 color;
 
-uniform sampler2D heights;   // what the first turn has painted
-uniform int turn;
-
-const float DEEP_TILE = 17.0;   // the same as in sky.glsl
-const float RISE = 1.5;         // how high the deep clouds are
-const vec3 LIGHT = vec3(0.50, 0.36, -0.79);   // about where the moon stands
+const vec2 TO_MOON = vec2(0.53, -0.85);   // about where the moon stands, seen from above
 
 // Two random numbers from 0 to 1 for every cell.
 vec2 dice(ivec2 cell, int seed) {
@@ -51,55 +47,23 @@ float waves(vec2 p, ivec2 cells, int seed, int count, float weaker) {
   return sum / all;
 }
 
-// Round heads of different sizes pressed together. 0 to 1.
-float heads(vec2 p, int cells, int seed) {
-  p *= float(cells);
-  ivec2 i = ivec2(floor(p));
-  vec2 f = fract(p);
-  float highest = 0.0;
-  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
-    ivec2 near = ivec2(x, y);
-    vec2 head = dice((i + near + cells * 8) % cells, seed);
-    vec2 away = vec2(near) + head - f;
-    float size = 0.45 + 0.55 * fract(head.x * 7.3 + head.y * 3.1);
-    highest = max(highest, size - dot(away, away) / size);
-  }
-  return highest;
+float deepShapes(vec2 p) {
+  p += 0.035 * vec2(waves(p, ivec2(5), 40, 3, 0.5), waves(p, ivec2(5), 50, 3, 0.5));
+  return waves(p, ivec2(4), 1, 5, 0.46);
 }
 
-float deepClouds(vec2 p) {
-  p += 0.016 * vec2(waves(p, ivec2(9), 40, 3, 0.55), waves(p, ivec2(9), 50, 3, 0.55));
-  float cover = 0.62 * hills(p, ivec2(3), 1) + 0.55 * hills(p, ivec2(7), 2) + 0.34 * hills(p, ivec2(15), 3);
-  float heaps = 0.46 * heads(p, 13, 4) + 0.30 * heads(p, 29, 5) + 0.16 * heads(p, 61, 6) + 0.10 * heads(p, 127, 7);
-  return cover * 1.05 + (heaps - 0.52) * 1.25 - 0.10 + 0.05 * waves(p, ivec2(150), 8, 2, 0.6);
-}
-
+// Soft patches with torn, slightly combed edges.
 float highClouds(vec2 p) {
-  float bend = waves(p, ivec2(4), 60, 3, 0.5);
-  vec2 q = p + vec2(0.0, bend * 0.11);
-  float patches = smoothstep(-0.10, 0.42, waves(p, ivec2(2, 3), 70, 3, 0.55));
-  float threads = waves(q, ivec2(3, 27), 80, 5, 0.66);
-  float fine = waves(q, ivec2(11, 90), 90, 3, 0.62);
-  return patches * smoothstep(-0.34, 0.62, threads + 0.35 * fine);
+  p += 0.045 * vec2(waves(p, ivec2(4), 60, 4, 0.55), waves(p, ivec2(4), 65, 4, 0.55));
+  float patches = waves(p, ivec2(3, 4), 70, 6, 0.58) + 0.30 * hills(p, ivec2(2), 79);
+  float threads = waves(p + vec2(0.0, p.x), ivec2(9, 31), 80, 4, 0.62);
+  float thick = smoothstep(-0.18, 0.72, patches + 0.22 * threads);
+  return thick * (1.0 - 0.35 * thick);
 }
 
 void main() {
-  if (turn == 0) {
-    color = vec4(deepClouds(uv), highClouds(uv), 0.5 + 0.5 * waves(uv, ivec2(2, 9), 100, 5, 0.55), 1.0);
-    return;
-  }
-  vec4 here = textureLod(heights, uv, 0.0);
-  float hides = 1.0 - exp(-max(here.r + 0.02, 0.0) * 7.0);
-  // Light comes from low above the far horizon: it catches the edges on that side, shines through
-  // the thin parts, and what is higher on its way throws a long soft shade.
-  vec2 way = LIGHT.xz / DEEP_TILE;
-  float shade = 0.0, thick = 0.0;
-  for (int i = 0; i < 20; i++) {
-    float far = 0.05 * pow(1.22, float(i));
-    float there = textureLod(heights, uv + way * far, 0.0).r;
-    shade = max(shade, ((there - here.r) * RISE - LIGHT.y * far) / (0.10 + 0.25 * far));
-    if (i < 7) thick += max(there, 0.0);
-  }
-  float lit = (1.0 - clamp(shade, 0.0, 1.0)) * exp(-thick * 0.35);
-  color = vec4(hides, 0.10 + 0.90 * lit, here.g, here.b);
+  float here = deepShapes(uv);
+  // What rises towards the moon gets more of its light than what falls away from it.
+  float rises = here - deepShapes(uv + TO_MOON * 0.012);
+  color = vec4(smoothstep(-0.12, 0.42, here), clamp(0.5 + 5.0 * rises, 0.0, 1.0), highClouds(uv), 1.0);
 }
