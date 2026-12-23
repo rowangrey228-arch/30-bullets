@@ -1,14 +1,14 @@
-// Stands the site's name in the sky, where it fills its part of the first view.
+// Hangs the site's name in the sky, in the middle of the first view.
 import { Vector2, Vector3 } from 'three';
 import { cameraAt } from './camera.js';
-import { lamp } from './colors.js';
 import { drawLetters } from './letters.js';
 import { LENS } from './placing.js';
 
-const AWAY = 9;               // how far in front of the camera it stands
-const FOOT = 0.455;           // where its feet are on the screen, from the top
-const WIDE = { width: 0.80, height: 0.245 };
-const TALL = { width: 0.88, height: 0.31 };
+const AWAY = 9;               // how far in front of the camera it hangs
+const FOOT = 0.43;            // where its feet are on the screen, from the top
+// The room for the letters, as a share of the screen.
+const WIDE = { width: 0.60, height: 0.15 };
+const TALL = { width: 0.72, height: 0.22 };
 
 export class Title {
   constructor(style) {
@@ -20,7 +20,6 @@ export class Title {
       titleSize: { value: new Vector2() },
       titleLetter: { value: 1 },
       titleShown: { value: 1 },
-      titlePaint: { value: lamp('#F7F8F8') },
     };
   }
 
@@ -33,13 +32,13 @@ export class Title {
     picture.value?.dispose();
     picture.value = letters.texture;
 
-    // From sizes on the screen to sizes in the world, where the title stands.
+    // From sizes on the screen to sizes in the world, where the title hangs.
     const { eye, raised } = cameraAt(0);
     const letter = (letters.letter / (height * ratio)) * LENS * 2 * AWAY;
-    const ground = eye.y + ((1 - FOOT * 2) * LENS + raised) * AWAY;
+    const foot = eye.y + ((1 - FOOT * 2) * LENS + raised) * AWAY;
     titleLetter.value = letter;
     titleSize.value.set(letters.width, letters.height);
-    titleAt.value.set(eye.x, ground + (letters.tall / 2) * letter, eye.z - AWAY);
+    titleAt.value.set(eye.x, foot + (letters.tall / 2) * letter, eye.z - AWAY);
     this.top = FOOT - (letters.letter * letters.tall) / (height * ratio);
   }
 }

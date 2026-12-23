@@ -1,64 +1,97 @@
-// The site's name as big solid letters that stand in the sky. For every pixel a
-// short ray looks for the letters: their front, their cut edges and their sides.
-uniform sampler2D letters;     // red = the letters, green = how far inside them, in letter heights
+// The site's name as solid white letters that hang in the sky. The picture from
+// letters.js says exactly how far every spot is from an edge, so the edges are
+// smooth at every size and nothing has to be guessed with many small steps.
+uniform sampler2D letters;     // red = a letter or not, green = how far inside, in letter heights. Outside is negative
 uniform vec3 titleAt;          // the middle of their front
 uniform vec2 titleSize;        // of the whole picture, in letter heights
 uniform float titleLetter;     // the height of one letter in the world
 uniform float titleShown;
-uniform vec3 titlePaint;       // how much of each color the paint gives back
 uniform vec3 sunlight;         // the light of the scene, the same as for the clouds
 uniform vec3 shadeHigh;
 uniform vec3 shadeLow;
 
-const float CUT = 0.010;       // how broad the rounded edges are, in letter heights
-const float DEEP = 0.12;       // how thick the letters are
+const float DEEP = 0.10;       // how thick the letters are, in letter heights
+const float ROUND = 0.009;     // how far their edges are rounded off
+const float FROM_CLOUDS = 0.25;   // how much sunlight the clouds below throw back up
+const vec3 PAINT = vec3(1.27, 1.31, 1.29);   // clean white: as bright as the clouds in the sun
 
 vec2 letterAt(vec2 p) {
   return textureLod(letters, p / titleSize + 0.5, 0.0).rg;
 }
 
-// How far a point is from the solid letters.
-float fromLetters(vec3 p) {
-  float off = -letterAt(p.xy).g;
-  return max(max(off, -DEEP - p.z), (off + p.z + CUT) * 0.7071);
-}
-
-vec4 titleLight(vec3 ray) {
-  vec3 from = (eye + ray * (eye.z - titleAt.z) / -ray.z - titleAt) / titleLetter;
-  if (abs(from.x) * 2.0 > titleSize.x || abs(from.y) * 2.0 > titleSize.y) return vec4(0.0);
-  vec3 p = from;
-  float t = 0.0, last = DEEP / -ray.z;
-  bool hit = false;
-  for (int i = 0; i < 30 && t < last; i++) {
-    p = from + ray * t;
-    float off = fromLetters(p);
-    if (off < 0.0012) { hit = true; break; }
-    t += max(off, 0.002);
-  }
-  if (!hit) return vec4(0.0);
-
-  float inside = letterAt(p.xy).g;
+vec2 outwardAt(vec2 p) {
   const float reach = 0.012;
   vec2 outward = vec2(
-    letterAt(p.xy - vec2(reach, 0.0)).g - letterAt(p.xy + vec2(reach, 0.0)).g,
-    letterAt(p.xy - vec2(0.0, reach)).g - letterAt(p.xy + vec2(0.0, reach)).g);
-  outward /= max(length(outward), 0.0001);
+    letterAt(p - vec2(reach, 0.0)).g - letterAt(p + vec2(reach, 0.0)).g,
+    letterAt(p - vec2(0.0, reach)).g - letterAt(p + vec2(0.0, reach)).g);
+  return outward / max(length(outward), 0.0001);
+}
 
-  float side = smoothstep(CUT, 0.0, inside);
-  bool isSide = -p.z > max(CUT - inside, 0.0) + 0.006;
-  vec3 normal = isSide ? vec3(outward, 0.0) : normalize(vec3(outward * side, 1.0));
-  vec3 around = mix(shadeLow, shadeHigh, normal.y * 0.5 + 0.5);
-  vec3 seen = titlePaint * (sunlight * max(dot(normal, sun), 0.0) + around);
-  return vec4(isSide ? seen * mix(0.9, 0.55, smoothstep(0.0, DEEP, -p.z)) : seen, 1.0);
+// White satin paint in the light of the scene: the sun, the blue sky above and the bright clouds below.
+// `lit` says whether the sun gets there, `open` how much of the rest.
+vec3 painted(vec3 normal, vec3 ray, float lit, float open) {
+  float facing = max(dot(normal, sun), 0.0) * lit;
+  vec3 around = mix(shadeLow + sunlight * FROM_CLOUDS, shadeHigh, normal.y * 0.5 + 0.5);
+  float gleam = max(dot(normal, normalize(sun - ray)), 0.0);
+  gleam = 0.06 / pow(1.0 - 0.94 * gleam * gleam, 2.0);
+  return PAINT * (sunlight * facing + around * open) + sunlight * lit * 0.0032 * gleam;
 }
 
 vec3 withTitle(vec3 behind, vec2 spot) {
-  vec2 pixel = vec2(dFdx(spot.x), dFdy(spot.y));
-  vec4 sum = vec4(0.0);
-  for (int i = 0; i < 4; i++) {
-    vec2 shift = vec2(float(i) - 1.5, float((i * 2 + 1) % 5) - 2.0) * 0.25;
-    sum += titleLight(normalize(look * vec3((spot + shift * pixel) * lens, 1.0)));
+  vec3 ray = normalize(look * vec3(spot * lens, 1.0));
+  vec2 slope = ray.xy / -ray.z;       // how far the ray moves sideways on its way back through a letter
+  vec2 p = (eye.xy - titleAt.xy + slope * (eye.z - titleAt.z)) / titleLetter;
+  vec2 stepX = dFdx(p), stepY = dFdy(p);
+  if (abs(p.x) * 2.0 > titleSize.x || abs(p.y) * 2.0 > titleSize.y) return behind;
+
+  float inside = letterAt(p).g;
+  float pixel = max(length(stepX), length(stepY));
+  if (inside < -length(slope) * DEEP - pixel) return behind;
+
+  // The flat front needs nothing else.
+  vec3 flatNormal = vec3(0.0, 0.0, 1.0);
+  if (inside > ROUND + pixel) {
+    vec3 sky = skyAt(vec3(ray.xy, -ray.z)) * 0.04;
+    return mix(behind, painted(flatNormal, ray, 1.0, 1.0) + sky, titleShown);
   }
-  sum *= 0.25 * titleShown;
-  return behind * (1.0 - sum.a) + sum.rgb;
+
+  // The sides: where the ray meets a letter on its way back.
+  const int STEPS = 8;
+  float most = inside, before = inside, met = inside > 0.0 ? 0.0 : -1.0;
+  for (int i = 1; i <= STEPS; i++) {
+    float deep = DEEP * float(i) / float(STEPS);
+    float here = letterAt(p + slope * deep).g;
+    if (met < 0.0 && here > 0.0) met = deep - DEEP / float(STEPS) * here / (here - before);
+    if (here > most) most = here;
+    before = here;
+  }
+  if (met < 0.0) met = DEEP;
+  float solid = clamp(most / pixel + 0.5, 0.0, 1.0);
+  vec3 side = vec3(0.0);
+  if (solid > 0.0) {
+    vec2 at = p + slope * met;
+    vec2 outward = outwardAt(at);
+    // Other letters stand in the way of the sun, and close ones also of the rest of the light.
+    vec2 toSun = sun.xy / sun.z * met;
+    float blocked = -1.0;
+    for (int i = 1; i <= 4; i++) blocked = max(blocked, letterAt(at + outward * 0.012 + toSun * float(i) * 0.25).g);
+    float lit = 1.0 - smoothstep(-0.008, 0.008, blocked);
+    float open = 0.55 + 0.45 * clamp(-letterAt(at + outward * 0.16).g / 0.16, 0.0, 1.0);
+    open *= mix(1.0, 0.72, met / DEEP);
+    side = painted(vec3(outward, 0.0), ray, lit, open);
+  }
+
+  // The front with its finely rounded edge, which is about as broad as a pixel: four parts of the pixel.
+  vec2 outward = outwardAt(p);
+  vec4 front = vec4(0.0);
+  for (int i = 0; i < 4; i++) {
+    float at = inside + (float(i) - 1.5) * 0.25 * pixel;
+    float covers = clamp(at / (pixel * 0.25) + 0.5, 0.0, 1.0);
+    float tilt = clamp(1.0 - at / ROUND, 0.0, 1.0);
+    front += vec4(painted(vec3(outward * tilt, sqrt(1.0 - tilt * tilt)), ray, 1.0, 1.0), 1.0) * covers * 0.25;
+  }
+  front.rgb += skyAt(vec3(ray.xy, -ray.z)) * 0.04 * front.a;
+
+  solid = max(solid, front.a);
+  return mix(behind, behind * (1.0 - solid) + side * (solid - front.a) + front.rgb, titleShown);
 }
