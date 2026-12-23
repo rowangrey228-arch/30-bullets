@@ -33,7 +33,7 @@ What was decided while building this site, and why. Newest at the bottom of each
 - **A page of Google search results is refused with an explanation.** It holds many short previews, not one source.
 - **Google News links are followed the way Google's own page does it.** There is no official way, so this could stop working one day. The visitor then sees a message that asks for pasted text.
 - **Every page and PDF is taken apart on a separate thread with a time limit.** A file made to freeze the reader can't freeze the site.
-- **The memory of the whole server is watched too.** A small PDF can unpack to gigabytes, and the limit for a single thread doesn't count that.
+- **Each page or PDF has its own memory limit, and two are read at once.** A small PDF can unpack to gigabytes. Watching each one by itself keeps it from ending what other visitors are reading. With two at once, even several such files fit into the 2,048 MB that Vercel gives. Everyone else waits a moment for a turn, and nobody is refused.
 - **An article split over more than 60 pages is given up.** Real articles have far fewer, but a page made to waste time can always name a next one.
 - **HTTP/2, the newer way to open pages, is switched off.** It puts all visits to one site on a single connection. Giving up on one page, because it's too big or the visitor left, then breaks the visits after it.
 - **A compressed page that a server cuts in half but calls complete isn't noticed.** The library that opens pages accepts it on purpose, because common browsers accept such slightly faulty pages too. A connection that breaks halfway is noticed, and the visitor is told.
