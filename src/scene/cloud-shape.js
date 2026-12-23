@@ -1,6 +1,6 @@
 // What the shape of the clouds needs to know: the patterns it is made of and
 // the way down for the camera.
-import { WAY_DOWN } from './camera.js';
+import { WAY, WAY_TOP, WAY_WIDTH } from './camera.js';
 
 export class CloudShape {
   constructor({ shapes }) {
@@ -8,7 +8,9 @@ export class CloudShape {
       mass: { value: shapes.mass },
       shapes: { value: shapes.billows },
       fine: { value: shapes.fine },
-      path: { value: WAY_DOWN },
+      way: { value: WAY },
+      wayTop: { value: WAY_TOP },
+      wayWidth: { value: WAY_WIDTH },
     };
   }
 

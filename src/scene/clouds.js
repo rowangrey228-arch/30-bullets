@@ -1,7 +1,6 @@
 // Draws the clouds: a few rays in every frame, blended into a fine, calm picture.
 import { MathUtils, Matrix3, Vector2, Vector3 } from 'three';
 import { CalmPicture, target } from './calm.js';
-import { SLOPE } from './camera.js';
 import { ScreenPass } from './screen-pass.js';
 import skyShader from './shaders/sky.glsl?raw';
 import cloudShader from './shaders/clouds.glsl?raw';
@@ -38,7 +37,6 @@ export class Clouds {
     this.march = new ScreenPass({
       shader: cloudShader.replace('#include sky', skyShader).replace('#include shape', shapeShader),
       uniforms: this.uniforms,
-      defines: { SLOPE: SLOPE.toFixed(3) },
     });
     const [all, front, distances] = this.fresh.textures;
     this.movement = { backBefore: { value: new Matrix3() }, moved: { value: new Vector3() }, flying: { value: 0 } };

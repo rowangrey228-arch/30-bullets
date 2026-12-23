@@ -1,43 +1,69 @@
 // Where the camera is at every moment of the way down, and which light belongs
 // to it. `at` runs from 0 (above the clouds) to 1 (at rest in front of the galaxy).
-import { MathUtils, Matrix3, Vector3 } from 'three';
+import { Euler, MathUtils, Matrix3, Matrix4, Vector2, Vector3 } from 'three';
 import { moments } from './colors.js';
 
-const { clamp, lerp, smoothstep } = MathUtils;
+const { lerp, smoothstep } = MathUtils;
 
-export const SLOPE = 0.55;   // how far the camera glides forward while it sinks
-export const WAY_DOWN = new Vector3(0, -1.5, 0.6);   // x, z and width of the opening in the clouds
-
-const START = 2.75;          // height above the bottom of the cloud layer
-const END = -6;
-const DOWN = -0.64;          // the camera first looks straight ahead, and then down along its way
+const REST = 0.76;           // from here on the camera stands still, and only the galaxy comes closer
 const RAISED = 0.15;         // its lens starts raised, which shows more sky and keeps upright things upright
 
+// The way through space: once the camera has sunk by d below WAY_TOP, it is at
+// WAY[0] + WAY[1] d + WAY[2] d² + WAY[3] d³ (first x, then z). So it glides forward,
+// dives through the clouds and levels out below them, in a gentle bend to the left
+// and back to the right. cloud-shape.glsl keeps the clouds WAY_WIDTH away from it.
+export const WAY = [new Vector2(0, 0.0125), new Vector2(0, -3), new Vector2(-0.19, 0.89), new Vector2(0.043, -0.132)];
+export const WAY_TOP = 2.75;
+export const WAY_WIDTH = 0.75;
+
+// After every tenth of the way to REST: how high the camera is. The tops of the clouds
+// reach from 1 to 2, their undersides lie at -0.15.
+const heights = [2.75, 2.50, 2.16, 1.73, 1.24, 0.73, 0.21, -0.28, -0.72, -1.08, -1.40];
+// How far it looks up (+) or down (-): down to the clouds first, then up again to the moon.
+const looks = [0, -0.04, -0.17, -0.25, -0.23, -0.12, 0.02, 0.09, 0.04, -0.03, -0.03];
+// How far it turns to the left (+) or right (-): it keeps an eye on the moon, which hangs on the right.
+const turns = [0, -0.01, -0.03, -0.05, -0.06, -0.06, -0.06, -0.07, -0.08, -0.08, -0.08];
+// How far it leans to the left (+) or right (-), like a plane in the bends of its way.
+const leans = [0, 0.01, 0.04, 0.06, 0.05, 0.02, -0.02, -0.04, -0.04, -0.03, -0.03];
+
 export function cameraAt(at) {
-  const height = lerp(START, END, ease(clamp(at / 0.86, 0, 1)));
-  const tipped = smoothstep(-height, -START, 0.1);
+  const share = Math.min(at / REST, 1);
   return {
-    eye: new Vector3(WAY_DOWN.x, height, WAY_DOWN.y + height * SLOPE),
-    pitch: DOWN * tipped,
-    raised: RAISED * (1 - tipped),
+    eye: wayAt(glide(heights, share)),
+    pitch: glide(looks, share),
+    yaw: glide(turns, share),
+    roll: glide(leans, share),
+    raised: RAISED * (1 - smoothstep(at, 0, 0.36)),
     colors: colorsAt(at),
   };
 }
 
-/** Turns a spot on the screen into a direction in the world. */
-export function lookAlong({ pitch, raised }) {
-  const c = Math.cos(pitch);
-  const s = Math.sin(pitch);
-  return new Matrix3().set(1, 0, 0, 0, c, s + c * raised, 0, s, -c + s * raised);
+function wayAt(height) {
+  const sunk = WAY_TOP - height;
+  const [x, z] = ['x', 'y'].map((side) => WAY.reduceRight((sum, part) => sum * sunk + part[side], 0));
+  return new Vector3(x, height, z);
 }
 
-/** Starts and stops gently, and moves evenly in between. */
-function ease(x) {
-  const soft = 0.3;
-  const speed = 1 / (1 - soft);
-  if (x < soft) return (speed * x * x) / (2 * soft);
-  if (x > 1 - soft) return 1 - (speed * (1 - x) ** 2) / (2 * soft);
-  return speed * (x - soft / 2);
+/** Turns a spot on the screen into a direction in the world. */
+export function lookAlong({ pitch, yaw, roll, raised }) {
+  const [right, up, back] = [new Vector3(), new Vector3(), new Vector3()];
+  new Matrix4().makeRotationFromEuler(new Euler(pitch, yaw, roll, 'YXZ')).extractBasis(right, up, back);
+  const ahead = up.clone().multiplyScalar(raised).sub(back);
+  return new Matrix3().set(right.x, up.x, ahead.x, right.y, up.y, ahead.y, right.z, up.z, ahead.z);
+}
+
+/**
+ * A soft curve along numbers at even distances, for `x` from 0 to 1. It begins and ends exactly at the
+ * first and the last number and passes close to the others, so its speed and its bend never change suddenly.
+ */
+function glide(numbers, x) {
+  const last = numbers.length - 1;
+  const i = Math.min(Math.floor(x * last), last - 1);
+  const t = x * last - i;
+  const before = i > 0 ? numbers[i - 1] : 2 * numbers[0] - numbers[1];
+  const after = i < last - 1 ? numbers[i + 2] : 2 * numbers[last] - numbers[last - 1];
+  return (before * (1 - t) ** 3 + numbers[i] * (4 - 6 * t ** 2 + 3 * t ** 3)
+    + numbers[i + 1] * (1 + 3 * t + 3 * t ** 2 - 3 * t ** 3) + after * t ** 3) / 6;
 }
 
 function colorsAt(at) {

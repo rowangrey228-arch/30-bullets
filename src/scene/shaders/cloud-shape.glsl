@@ -4,7 +4,9 @@
 uniform sampler3D mass;     // the big shapes
 uniform sampler3D shapes;   // the billows on them
 uniform sampler3D fine;     // and the finest detail
-uniform vec3 path;          // where the way down starts (x and z), and how wide it is
+uniform vec2 way[4];        // the way of the camera, see camera.js
+uniform float wayTop;       // the height where it starts
+uniform float wayWidth;     // how far the clouds stay away from it
 
 const float ROOF = 4.6;     // nothing is higher than this
 const float FLOOR = -4.2;   // and nothing lower than this
@@ -13,11 +15,19 @@ const float TILE = 2.9;     // the billows after this one
 const float FINE = 0.46;    // and the finest detail after this one
 const float ROUGH = 0.34;   // the billows change the big shape by at most this much
 
+// How far a point is from the way of the camera.
+float fromWay(vec3 p) {
+  float sunk = wayTop - p.y;
+  vec2 beside = p.xz - way[0] - sunk * (way[1] + sunk * (way[2] + sunk * way[3]));
+  vec2 slant = way[1] + sunk * (2.0 * way[2] + sunk * 3.0 * way[3]);
+  float along = dot(beside, slant);
+  return sqrt(max(dot(beside, beside) - along * along / (1.0 + dot(slant, slant)), 0.0));
+}
+
 // How deep a point is inside the big shapes, how much they billow and how thick they are.
 vec4 massAt(vec3 p, float blur) {
   vec4 m = textureLod(mass, vec3((p.xz + drift) / SEA, (p.y - FLOOR) / (ROOF - FLOOR)), max(blur - 3.0, 0.0));
-  float side = length((p.xz - path.xy - vec2(0.0, p.y * SLOPE)) * vec2(1.0, 0.7));
-  m.r = min(m.r, side - path.z - smoothstep(1.0, 2.4, p.y) * 1.6);
+  m.r = min(m.r, fromWay(p) - wayWidth - smoothstep(1.0, 2.4, p.y) * 1.6);
   return m;
 }
 

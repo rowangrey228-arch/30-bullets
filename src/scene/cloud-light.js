@@ -6,7 +6,7 @@
 import {
   HalfFloatType, LinearFilter, NearestFilter, RGBAFormat, Vector2, Vector4, WebGL3DRenderTarget, WebGLRenderTarget,
 } from 'three';
-import { cameraAt, lookAlong, SLOPE } from './camera.js';
+import { cameraAt, lookAlong } from './camera.js';
 import { ScreenPass } from './screen-pass.js';
 import lightShader from './shaders/cloud-light.glsl?raw';
 import shapeShader from './shaders/cloud-shape.glsl?raw';
@@ -51,7 +51,7 @@ export class CloudLight {
     this.work = new ScreenPass({
       shader: lightShader.replace('#include sky', skyShader).replace('#include shape', shapeShader),
       uniforms: { ...shared, ...shape.uniforms, ...this.uniforms, first: { value: 0 }, task: { value: 0 } },
-      defines: { SLOPE: SLOPE.toFixed(3), CELLS: `ivec3(${CELLS.x}, ${CELLS.y}, ${CELLS.z})` },
+      defines: { CELLS: `ivec3(${CELLS.x}, ${CELLS.y}, ${CELLS.z})` },
     });
     this.store = new ScreenPass({ shader: storeShader, uniforms: { desk: { value: this.desk.texture }, row: { value: 0 } } });
     this.next = 0;
@@ -119,8 +119,8 @@ export function* spotsInView(lens) {
   for (const at of depths()) {
     const camera = cameraAt(at);
     const look = lookAlong(camera);
-    for (const up of [-1, 0, 1]) {
-      const ray = camera.eye.clone().set(lens.x, up * lens.y, 1).applyMatrix3(look).normalize();
+    for (const [side, up] of [[-1, -1], [-1, 0], [-1, 1], [1, -1], [1, 0], [1, 1]]) {
+      const ray = camera.eye.clone().set(side * lens.x, up * lens.y, 1).applyMatrix3(look).normalize();
       for (let t = 0.05; t < FARTHEST; t *= 1.15) {
         const spot = camera.eye.clone().addScaledVector(ray, t);
         if (spot.y < FLOOR) break;

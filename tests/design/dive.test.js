@@ -1,11 +1,13 @@
 // The flight from the sky to the tool, with pretend mice, trackpads, fingers and keys.
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { Vector3 } from 'three';
 
 globalThis.window = Object.assign(new EventTarget(), { innerHeight: 800 });
 globalThis.document = { body: {}, activeElement: { matches: () => false } };
 globalThis.getComputedStyle = ({ overflowY }) => ({ overflowY });
 const { startZoom, TOOL_READY, DEEPEST } = await import('../../src/zoom.js');
+const { cameraAt, lookAlong, WAY, WAY_TOP } = await import('../../src/scene/camera.js');
 const { default: settings } = await import('../../settings.js');
 
 // ── What visitors do. Every movement is an event with its time in milliseconds. ──
@@ -323,4 +325,55 @@ test('Firefox is asked for lines before pixels', () => {
   send(wheel(2000, 100));
   assert.equal(lines.toFixed(4), zoom.target.toFixed(4));
   zoom.stop();
+});
+
+// ── What the camera does on the way. ──
+
+const EVERY = 0.002;         // small steps, as parts of the whole way
+const way = Array.from({ length: Math.round(1 / EVERY) + 1 }, (_, i) => ({ at: i * EVERY, ...cameraAt(i * EVERY) }));
+const ahead = (camera) => new Vector3(0, 0, 1).applyMatrix3(lookAlong(camera)).normalize();
+const between = (from, to) => way.filter(({ at }) => at > from && at < to);
+const degrees = (radians) => (radians * 180) / Math.PI;
+
+test('the first screen is where the title was placed', () => {
+  const { eye } = cameraAt(0);
+  assert.deepEqual(eye.toArray(), [0, 2.75, 0.0125]);
+  assert.deepEqual(lookAlong(cameraAt(0)).toArray().map((n) => n + 0), [1, 0, 0, 0, 1, 0, 0, 0.15, -1]);
+});
+
+test('from depth 0.76 on the camera stands still, so space looks the same whatever happens above', () => {
+  const end = JSON.stringify({ ...cameraAt(1), colors: null });
+  for (const { colors, at, ...camera } of between(0.7599, 1)) {
+    assert.equal(JSON.stringify({ ...camera, colors: null }), end, `it still moves at ${at}`);
+  }
+});
+
+test('the camera only ever sinks, along the way that the clouds keep clear', () => {
+  for (const [i, { at, eye }] of way.entries()) {
+    const sunk = WAY_TOP - eye.y;
+    const [x, z] = ['x', 'y'].map((side) => WAY[0][side] + WAY[1][side] * sunk + WAY[2][side] * sunk ** 2 + WAY[3][side] * sunk ** 3);
+    assert.ok(Math.hypot(eye.x - x, eye.z - z) < 1e-9, `beside the way at ${at}`);
+    if (i > 0) assert.ok(eye.y <= way[i - 1].eye.y, `up again at ${at}`);
+  }
+});
+
+test('it flies at an even speed until the last cloud is gone', () => {
+  const speeds = between(0, 0.70).map(({ at, eye }) => cameraAt(at + EVERY).eye.distanceTo(eye) / EVERY);
+  const middle = speeds.reduce((sum, speed) => sum + speed) / speeds.length;
+  assert.ok(Math.min(...speeds) > middle * 0.85, `once only ${(Math.min(...speeds) / middle).toFixed(2)} of the usual speed`);
+  assert.ok(Math.max(...speeds) < middle * 1.15, `once ${(Math.max(...speeds) / middle).toFixed(2)} times the usual speed`);
+});
+
+test('it turns calmly and never with a jerk', () => {
+  const turning = way.slice(1).map((camera, i) => (degrees(ahead(camera).angleTo(ahead(way[i]))) / EVERY) * PACE);
+  assert.ok(Math.max(...turning) < 45, `${Math.max(...turning).toFixed(0)} degrees in a second`);
+  const jerks = turning.slice(1).map((speed, i) => Math.abs(speed - turning[i]));
+  assert.ok(Math.max(...jerks) < 1.5, `from one moment to the next ${Math.max(...jerks).toFixed(1)} degrees a second faster`);
+});
+
+test('below the clouds it looks the same way as on the first screen, back at the moon', () => {
+  for (const at of [0.50, 0.54, 0.58]) {
+    const apart = degrees(ahead(cameraAt(at)).angleTo(ahead(cameraAt(0))));
+    assert.ok(apart < 8, `${apart.toFixed(1)} degrees beside it at ${at}`);
+  }
 });
