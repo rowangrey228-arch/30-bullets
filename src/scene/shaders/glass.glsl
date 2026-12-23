@@ -12,8 +12,8 @@ const float GLASS_GAP = 0.045;   // from the back of the letters to the glass
 const float GLASS_THICK = 0.08;
 const float GLASS_ROUND = 0.03;  // the corners
 const float GLASS_EDGE = 0.030;  // how wide the polished edge looks from the front
-const vec3 GLASS_LETS = vec3(0.54, 0.57, 0.56);     // how much light comes through
-const vec3 GLASS_MILKY = vec3(0.051, 0.0515, 0.052); // how much of the light of the letters it shows everywhere
+const vec3 GLASS_LETS = vec3(0.53, 0.57, 0.58);     // how much light comes through
+const vec3 GLASS_MILKY = vec3(0.049, 0.0525, 0.058); // how much of the light of the letters it shows everywhere
 const vec3 GLASS_GREEN = vec3(0.46, 0.76, 0.68);    // the color in the depth of its edges
 
 // How far a spot is outside the panel, or inside if it is negative.
