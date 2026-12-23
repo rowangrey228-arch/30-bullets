@@ -21,6 +21,7 @@ uniform vec2 finest;        // size of a finished pixel at distance 1, and what 
 uniform float turn;         // from 0 to 1, new in every frame, so the grain differs every frame
 uniform int steps;          // how many steps a ray may take
 uniform vec3 sunlight;
+uniform vec4 moonPlace;     // the direction to the middle of the moon, and its radius at distance 1
 uniform vec3 shadeHigh;
 uniform vec3 shadeLow;
 uniform vec3 titleAt;       // where the title stands,
@@ -35,13 +36,14 @@ uniform vec4 block;
 const float THICKNESS = 26.0;  // how quickly a cloud hides what is behind it, for each unit of the way
 const float SOFT = 2.5;        // the same for soft light, and how the block of light is spread: both as in cloud-light.glsl
 const float NEARNESS = 3.0;
-// Three kinds of moonlight: scattered once, a few times and many times.
-const vec3 STOPS = vec3(26.0, 9.0, 3.0);     // how quickly a cloud stops it,
-const vec3 KEEPS = vec3(0.80, 0.40, 0.10);   // how much it keeps its direction (0 = not at all, 1 = fully),
-const vec3 COUNTS = vec3(0.60, 0.30, 0.10);  // and how much of it there is
-const float PASSED = 0.12;     // how much light the clouds pass on to each other
-const float LETTERS = 0.10;    // how much of the letters' light they catch
-const float HAZE_REACH = 0.03;
+// Moonlight on its way through a cloud, scattered once, a few times and many times:
+const vec3 STOPS = vec3(26.0, 9.0, 2.5);     // how quickly the cloud stops it,
+const vec3 KEEPS = vec3(0.66, 0.74, 0.60);   // how much it keeps its direction (0 = not at all, 1 = fully),
+const vec3 COUNTS = vec3(0.45, 0.16, 0.10);  // and how much of it there is
+const float PASSED = 0.02;     // how much light the clouds pass on to each other
+const float SKYLIGHT = 0.25;   // how much of the sky's light they catch,
+const float LETTERS = 0.10;    // and how much of the letters' light
+const float HAZE_REACH = 0.02;
 const float FARTHEST = 70.0;
 const float SHORTEST = 0.035;  // the first step of a ray
 const float LONGER = 0.022;    // how much longer the steps get on the way
@@ -58,10 +60,12 @@ float closeBy(vec3 p, float reach, float blur) {
                 + 0.56 * cloudAt(p + sun * reach * 0.72, blur + 1.0, 1));
 }
 
-// How much of the light goes on in a direction, when `c` says how close that is to the direction it came with.
-vec3 onwards(float c, vec3 g) {
-  vec3 k = 1.0 + g * g - 2.0 * g * c;
-  return (1.0 - g * g) / (k * sqrt(k));
+// How much of the moonlight a cloud sends on to the camera. It throws most of it forward,
+// so the clouds near the moon are bright and those far away from it are dark.
+vec3 towardsCamera(vec3 ray) {
+  float off = acos(clamp(dot(ray, normalize(moonPlace.xyz)), -1.0, 1.0));
+  vec3 k = 1.0 + KEEPS * KEEPS - 2.0 * KEEPS * cos(max(off - 0.6 * moonPlace.w, 0.0));
+  return COUNTS * (1.0 - KEEPS * KEEPS) / (k * sqrt(k));
 }
 
 float grain(vec2 at) {
@@ -87,14 +91,16 @@ vec3 fromLetters(vec3 p, float blur) {
 }
 
 // The light that a bit of cloud at this place sends to the camera.
-vec3 lightAt(vec3 p, vec3 ray, float t, float blur, vec3 scattered) {
+vec3 lightAt(vec3 p, vec3 ray, float t, float blur, vec3 onward) {
   float reach = 0.22 + t * 0.03;
-  float close = closeBy(p, reach, blur);
   float through = textureLod(lit, inBlock(p + sun * reach), 0.0).b;
+  // In deep shade nothing is left to look for. Leaving out the last little bit everywhere hides where that begins.
+  vec3 straight = max(onward * pow(vec3(through), STOPS / SOFT) - 0.004, 0.0);
+  if (straight.x + straight.y + straight.z > 0.0) straight *= exp(-STOPS * closeBy(p, reach, blur));
   // Light that was scattered many times comes from a little deeper inside.
   vec2 around = textureLod(lit, inBlock(p + ray * 0.25), 0.0).rg;
-  float straight = dot(scattered, exp(-STOPS * close) * pow(vec3(through), STOPS / SOFT));
-  vec3 here = sunlight * (straight + PASSED * around.r) + mix(shadeLow, shadeHigh, around.g) + fromLetters(p, blur);
+  vec3 here = sunlight * (straight.x + straight.y + straight.z + PASSED * around.r)
+    + SKYLIGHT * mix(shadeLow, shadeHigh, around.g) + fromLetters(p, blur);
   // Deep in the gaps everything sinks into blue haze.
   return mix(here, below, veil * smoothstep(0.6, -1.8, p.y));
 }
@@ -119,8 +125,7 @@ void main() {
   float title = ray.z < 0.0 ? (eye.z - titleAt.z) / -ray.z : 1e6;
   front = vec4(0.0, 0.0, 0.0, 1.0);
   bool passed = false;
-  float c = dot(ray, sun);
-  vec3 scattered = COUNTS * mix(onwards(c, KEEPS), onwards(c, KEEPS * -0.3), 0.35);
+  vec3 onward = towardsCamera(ray);
 
   // In clear air all steps stand on one ladder, and the grain moves the whole ladder by up to
   // one step. So the steps of all frames together leave no gaps and show no rings.
@@ -147,7 +152,7 @@ void main() {
       if (t > before) { t = before + size; continue; }
     }
     if (dense + denseBefore > 0.0) {
-      vec3 here = dense > 0.0 ? lightAt(p, ray, t, blur, scattered) : lightBefore;
+      vec3 here = dense > 0.0 ? lightAt(p, ray, t, blur, onward) : lightBefore;
       // Between two steps the cloud and its light change evenly. What the nearer half hides counts less of the farther half.
       float thick = 0.5 * (dense + denseBefore) * (t - before) * THICKNESS;
       float gone = 1.0 - exp(-thick);
