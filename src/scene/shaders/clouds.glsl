@@ -44,8 +44,10 @@ const float SKYLIGHT = 0.25;   // how much of the sky's light they catch,
 const float LETTERS = 0.10;    // and how much of the letters' light
 const float HAZE_REACH = 0.02;
 const float FARTHEST = 70.0;
-const float SHORTEST = 0.035;  // the first step of a ray
-const float LONGER = 0.022;    // how much longer the steps get on the way
+const float SHORTEST = 0.080;  // the first step of a ray
+const float LONGER = 0.038;    // how much longer the steps get on the way
+const float ON_THE_WAY = 0.85; // the part of its steps that a ray may use to get through the air. The rest is for clouds.
+const float THIN = 0.10;       // anything thinner is mist, and has no edge that a ray would have to look for
 
 vec3 inBlock(vec3 p) {
   float away = max(block.x - p.z, 0.0);
@@ -126,9 +128,10 @@ void main() {
   bool passed = false;
   vec3 onward = towardsCamera(ray);
 
-  // In clear air all steps stand on one ladder, and the grain moves the whole ladder by up to
+  // In clear air and in mist all steps stand on one ladder, and the grain moves the whole ladder by up to
   // one step. So the steps of all frames together leave no gaps and show no rings.
-  float n = floor(stepsUntil(start)) + grain(gl_FragCoord.xy);
+  float n = stepsUntil(start), last = stepsUntil(end);
+  n += max(1.0, (last - n) / (ON_THE_WAY * float(steps))) * grain(gl_FragCoord.xy);
   float t = distanceAfter(n), before = t, denseBefore = 0.0, size = 0.0;
   vec3 lightBefore = vec3(0.0);
   for (int i = 0; i < 200; i++) {
@@ -138,16 +141,18 @@ void main() {
       front = vec4(throughAir(color, 1.0 - shows, reach / max(seen, 0.001), ray), shows);
     }
     vec3 p = eye + ray * t;
-    float rung = SHORTEST + LONGER * t;
+    // The fewer steps are left, the wider they get. So every ray gets to the end, and no cloud is missing.
+    float wide = max(1.0, (last - n) / (ON_THE_WAY * float(steps - i)));
+    float rung = (SHORTEST + LONGER * t) * wide;
     if (size == 0.0) {
       float skip = floor(stepsUntil(t + clearAround(p)) - n);
-      if (skip > 1.0) { before = t; n += skip; t = distanceAfter(n); continue; }
+      if (skip > wide) { before = t; denseBefore = 0.0; n += skip; t = distanceAfter(n); continue; }
     }
     float blur = max(0.0, log2((t * finest.x + finest.y) * float(textureSize(shapes, 0).x) / TILE));
     float dense = cloudAt(p, blur, 2);
-    if (dense > 0.0 && size == 0.0) {
+    if (dense > THIN && size == 0.0) {
       // The ray has just run into a cloud. Go back and look for its edge in small steps.
-      size = max((t - before) * 0.25, rung * 0.2);
+      size = max((t - before) * 0.25, rung * 0.1);
       if (t > before) { t = before + size; continue; }
     }
     if (dense + denseBefore > 0.0) {
@@ -165,10 +170,10 @@ void main() {
     }
     before = t;
     denseBefore = dense;
-    if (dense > 0.0) size = clamp(0.7 / (THICKNESS * dense), rung * 0.2, rung);
+    if (dense > THIN) size = clamp(0.7 / (THICKNESS * dense), rung * 0.1, rung);
     else if (size > 0.0) size = size < rung ? size * 1.7 : 0.0;
     if (size > 0.0) t += size;
-    else { n += floor(stepsUntil(t) - n + 0.01) + 1.0; t = distanceAfter(n); }
+    else { n += floor(stepsUntil(t) - n + 0.01) + wide; t = distanceAfter(n); }
   }
   if (seen > 0.0) {
     reach /= seen;
