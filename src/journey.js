@@ -48,7 +48,6 @@ export async function startJourney({ onFail }) {
     return fail(error);
   }
   if (failed) return;
-  title.style.setProperty('--title-top', scene.titleTop);
   title.classList.add('in-3d');
   fly();
 
@@ -89,7 +88,6 @@ export async function startJourney({ onFail }) {
     if (resized) {
       resized = false;
       scene.resize();
-      title.style.setProperty('--title-top', scene.titleTop);
     }
     if (!device.pinned && speed.frame(ms, scene.cloudy) !== level) {
       level = speed.level;
