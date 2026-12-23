@@ -97,6 +97,39 @@ test('a hidden tab and single hiccups change nothing', () => {
   assert.equal(speed.level, 2);
 });
 
+test('whoever rests in the mist gets no finer picture', () => {
+  const speed = watchSpeed({ start: 0, finest: 2 });
+  for (let i = 0; i < 2000; i += 1) speed.frame(8, false);
+  // Its quick frames don't make up for missing ones above the clouds either.
+  for (let flight = 0; flight < 50; flight += 1) {
+    for (let i = 0; i < 30; i += 1) speed.frame(16.7, true);
+    for (let i = 0; i < 100; i += 1) speed.frame(8, false);
+  }
+  assert.equal(speed.level, 0);
+});
+
+test('a phone that is quick in the mist keeps a picture that it can also draw above the clouds', () => {
+  const speed = watchSpeed({ start: 0, finest: 1 });
+  const stutters = [];
+  for (let flight = 0; flight < 8; flight += 1) {
+    let slow = 0;
+    const fly = (seconds, times, cloudy) => {
+      for (let time = 0; time < seconds * 1000;) {
+        const ms = times[speed.level];
+        if (ms > 21) slow += 1;
+        time += ms;
+        speed.frame(ms, cloudy);
+      }
+    };
+    fly(flight === 0 ? 1.4 : 5, [16.7, 30], true);    // first only just long enough to try the finer picture
+    fly(10, [16.7, 16.7], false);
+    fly(1, [16.7, 30], true);
+    stutters.push(slow);
+  }
+  assert.equal(speed.level, 0);
+  assert.ok(stutters[0] < 60 && stutters.slice(1).every((slow) => slow === 0), `slow frames in every flight: ${stutters}`);
+});
+
 test('the galaxy alone, which is quick to draw, never asks for finer clouds', () => {
   const speed = watchSpeed({ start: 0, finest: 2 });
   for (let i = 0; i < 2000; i += 1) speed.frame(16.7, false);

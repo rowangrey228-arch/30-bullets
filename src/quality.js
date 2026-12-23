@@ -27,7 +27,8 @@ export function guessLevel(card, isPhone) {
 }
 
 /**
- * Call `frame` with the length of every frame. It answers with the level to use.
+ * Call `frame` with the length of every frame, and with whether all the clouds are in view.
+ * Only then a quick frame says that a finer picture is possible. It answers with the level to use.
  * A slow frame isn't always the picture's fault: some phones save power by
  * showing only 30 frames a second. So if a simpler picture is no faster, the
  * finer one comes back.
@@ -39,6 +40,7 @@ export function watchSpeed({ start, finest }) {
   let rest = REST;
   let good = 0;
   let pauses = 0;
+  let cloudy = true;
   let trial = null;       // what we just changed, until we know whether it helped
   let patience = 0;       // windows to wait before going down again,
   let wait = 20;          // longer each time that going down didn't help
@@ -56,7 +58,13 @@ export function watchSpeed({ start, finest }) {
   return {
     get level() { return level; },
 
-    frame(ms, canGrow = true) {
+    frame(ms, allInView = true) {
+      if (allInView !== cloudy) {
+        // Mist and space are drawn much quicker than the clouds, so they are never judged together.
+        cloudy = allInView;
+        times = [];
+        good = 0;
+      }
       pauses = ms > PAUSE ? pauses + 1 : 0;
       if (pauses >= PAUSES && level > 0) change(0, ms);
       if (pauses > 0) return level;
@@ -69,9 +77,10 @@ export function watchSpeed({ start, finest }) {
       if (times.length < WINDOW && !enough) return level;
 
       const time = middle(times);
-      const before = trial;
+      // Whether a finer picture is too much, only the clouds can tell.
+      const before = cloudy || trial?.from > level ? trial : null;
+      if (before) trial = null;
       times = [];
-      trial = null;
       patience -= 1;
       if (before && level > before.from && time > SLOW) {
         // The finer picture was too much. Go back and never try it again.
@@ -98,7 +107,7 @@ export function watchSpeed({ start, finest }) {
         good = 0;
         // Each level takes about half the time of the next. So a very slow picture goes down two at once.
         if (level > 0 && patience <= 0) change(Math.max(level - (time > SLOW * 2 ? 2 : 1), 0), time);
-      } else if (time < FAST && canGrow) {
+      } else if (time < FAST && cloudy) {
         good += 1;
         if (level < limit && good >= (tooSlow.has(level + 1) ? GOOD_AGAIN : GOOD)) change(level + 1, time);
       }
