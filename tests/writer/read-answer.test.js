@@ -91,7 +91,7 @@ test('bold is removed, but stars, dashes, dollars and numbers with a meaning sta
 
 test('the note is found in any style, even marked as a bullet', () => {
   for (const line of [
-    'Note: Only 2 points.', '**Note:** Only 2 points.', '**Note: Only 2 points.**', '*Note: Only 2 points.*',
+    'Note: Only 2 points.', '**Note:** Only 2 points.', '**Note**: Only 2 points.', '**Note: Only 2 points.**', '*Note: Only 2 points.*',
     'NOTE: Only **2** points.', '- Note: Only 2 points.', '\nNote: Only\n2 points.', 'Note: Only 2 points.\n\nHope this helps!',
   ]) {
     const { bullets, note } = readAnswer(`Title\n- One\n- Two\n${line}`);

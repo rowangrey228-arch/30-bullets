@@ -6,7 +6,7 @@ const MARKS = [
   /^[–—]\s*(?=\S)/,
   /^-(?=\S)/,
 ];
-const NOTE = /^[*_]*note\s*:[*_]*\s*/i;
+const NOTE = /^[*_]*note[*_]*\s*:[*_]*\s*/i;
 const HEADING = /^#+\s/;
 
 // Blank lines, dividers and bullets without any text.
