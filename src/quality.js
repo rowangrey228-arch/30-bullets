@@ -2,9 +2,9 @@
 // graphics card. After that the real speed decides: a device that can't keep up
 // gets a simpler picture, and one with time to spare gets a finer one.
 export const levels = [
-  { name: 'low', cloudRays: 34000, cloudSteps: 44, sunSteps: 3, pixels: 1.1e6, stars: 0.4 },
-  { name: 'medium', cloudRays: 80000, cloudSteps: 60, sunSteps: 4, pixels: 2.4e6, stars: 0.7 },
-  { name: 'high', cloudRays: 170000, cloudSteps: 72, sunSteps: 5, pixels: 5.5e6, stars: 1 },
+  { name: 'low', cloudRays: 34000, cloudSteps: 64, pixels: 1.1e6, stars: 0.4 },
+  { name: 'medium', cloudRays: 80000, cloudSteps: 84, pixels: 2.4e6, stars: 0.7 },
+  { name: 'high', cloudRays: 170000, cloudSteps: 100, pixels: 5.5e6, stars: 1 },
 ];
 
 const WINDOW = 36;       // frames that are judged together

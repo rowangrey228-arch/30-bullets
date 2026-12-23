@@ -23,9 +23,9 @@ export class Clouds {
       ...light.uniforms,
       pixels: { value: new Vector2(1, 1) },
       nudge: { value: new Vector2() },
+      finest: { value: new Vector2() },   // size of a finished pixel at distance 1, and what movement adds to it
       turn: { value: 0 },
       steps: { value: 1 },
-      sunSteps: { value: 1 },
     };
     this.march = new ScreenPass({
       shader: cloudShader.replace('#include sky', skyShader).replace('#include shape', shapeShader),
@@ -63,10 +63,9 @@ export class Clouds {
   }
 
   /** `level` comes from quality.js. It can change at any time without a visible jump. */
-  setLevel({ cloudRays, cloudSteps, sunSteps }) {
+  setLevel({ cloudRays, cloudSteps }) {
     this.rays = cloudRays;
     this.uniforms.steps.value = cloudSteps;
-    this.uniforms.sunSteps.value = sunSteps;
   }
 
   draw(renderer) {
@@ -78,11 +77,12 @@ export class Clouds {
     this.fresh.setSize(w, h);
     this.earlier.setSize(w * 2, h * 2);
 
-    const { pixels, nudge, turn, look, eye } = this.uniforms;
+    const { pixels, nudge, turn, finest, lens, look, eye } = this.uniforms;
     const { earlier, earlierFront, keep, backBefore, eyeBefore } = this.smooth.uniforms;
     pixels.value.set(w, h);
     nudge.value.set(spread(this.frame % 16, 2) - 0.5, spread(this.frame % 16, 3) - 0.5);
-    turn.value = this.frame % 64;
+    turn.value = (this.frame * 0.618034) % 1;
+    finest.value.set(2 * lens.value.y / height, 0);
     this.light.draw(renderer);
     this.march.draw(renderer, this.fresh);
 

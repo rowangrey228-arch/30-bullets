@@ -16,6 +16,8 @@ uniform sampler2D clouds;
 uniform sampler2D cloudsInFront;   // only those between the camera and the title
 uniform vec2 cloudPixels;
 #include sky
+#include moon
+#include night-stars
 #include soften
 #include title
 #include glass
@@ -29,12 +31,17 @@ void main() {
   vec3 screen = vec3((uv * 2.0 - 1.0) * lens, 1.0);
   vec3 light = vec3(0.0);
 #ifdef SKY
-  if (open < 1.0) light = skyAt(normalize(look * screen));
+  if (open < 1.0) {
+    vec3 ray = normalize(look * screen);
+    light = withMoon(skyAt(ray) + nightStars(ray), screen.xy);
+  }
 #endif
   if (open > 0.0) light = mix(light, space(normalize(lookSpace * screen)), open);
 #ifdef SKY
   vec4 cloud = soften(clouds, uv, cloudPixels);
   light = light * cloud.a + cloud.rgb;
+  // Clouds in front of the moon also take away its glare.
+  light += moonGlare(screen.xy) * soften(clouds, moonAt / lens * 0.5 + 0.5, cloudPixels).a * (1.0 - open);
   if (titleShown > 0.0) {
     // Take the nearer clouds off, set the glass and the letters behind them, and put them back.
     vec4 near = soften(cloudsInFront, uv, cloudPixels);

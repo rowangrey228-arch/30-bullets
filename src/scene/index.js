@@ -6,10 +6,11 @@ import { cameraAt, lookAlong } from './camera.js';
 import { CloudLight } from './cloud-light.js';
 import { CloudShape } from './cloud-shape.js';
 import { Clouds } from './clouds.js';
-import { lightFor, sun } from './colors.js';
+import { lightFor } from './colors.js';
 import { galaxy as galaxyColors } from './galaxy-colors.js';
 import { GalaxyPainter, turnGalaxy } from './galaxy.js';
 import { Glass } from './glass.js';
+import { placeMoon } from './moon-place.js';
 import { makeNoise } from './noise.js';
 import { LENS, placeGalaxy } from './placing.js';
 import { ScreenPass } from './screen-pass.js';
@@ -18,6 +19,8 @@ import { Stars } from './stars.js';
 import { Title } from './title.js';
 import backdropShader from './shaders/backdrop.glsl?raw';
 import glassShader from './shaders/glass.glsl?raw';
+import moonShader from './shaders/moon.glsl?raw';
+import nightStarsShader from './shaders/night-stars.glsl?raw';
 import skyShader from './shaders/sky.glsl?raw';
 import softenShader from './shaders/soften.glsl?raw';
 import spaceShader from './shaders/space.glsl?raw';
@@ -26,13 +29,14 @@ import toneShader from './shaders/tone.glsl?raw';
 
 const GALAXY_AWAY = 10;
 const CLOUDS_END = 0.70;      // deeper than this no cloud is left in view
-const TITLE_END = 0.24;       // deeper than this the title is out of view
+const TITLE_END = 0.30;       // deeper than this the title is out of view
 
 const value = (of) => ({ value: of });
 
 const backdropWithParts = Object.entries({
-  space: spaceShader, tone: toneShader, sky: skyShader, soften: softenShader, title: titleShader, glass: glassShader,
-}).reduce((whole, [name, part]) => whole.replace(`#include ${name}`, () => part), backdropShader);
+  space: spaceShader, tone: toneShader, sky: skyShader, moon: moonShader, 'night-stars': nightStarsShader,
+  soften: softenShader, title: titleShader, glass: glassShader,
+}).reduce((whole, [name, part]) => whole.replace(`#include ${name}\n`, () => `${part}\n`), backdropShader);
 
 /**
  * `titleStyle` holds the words and the font of the title. Without it there is no
@@ -88,7 +92,9 @@ export async function startScene(canvas, { level, titleStyle }) {
       drift: value(new Vector2()),
       ...makeSky(),
       map: value(map),
-      sun: value(sun),
+      sun: value(new Vector3(0, 1, 0)),   // where the light comes from: the moon
+      moonAt: value(new Vector2()),
+      moonRadius: value(1),
       ...title.uniforms,
     });
     glass = new Glass(shared);
@@ -102,6 +108,7 @@ export async function startScene(canvas, { level, titleStyle }) {
   await Promise.all([painter, clouds, glass, withSky, onlySpace, stars].map((part) => part?.prepare(renderer)));
 
   let place;
+  let moon;
   function resize() {
     const { clientWidth: width, clientHeight: height } = canvas;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2, Math.sqrt(level.pixels / (width * height))));
@@ -111,6 +118,9 @@ export async function startScene(canvas, { level, titleStyle }) {
     shared.galaxySize.value = place.size * GALAXY_AWAY;
     stars.uniforms.pixel.value = (height / 2) * renderer.getPixelRatio();
     if (!titleStyle) return;
+    moon = placeMoon(shared.lens.value);
+    shared.sun.value.copy(moon.light);
+    shared.moonRadius.value = moon.radius;
     title.setSize(width, height, renderer.getPixelRatio());
     glass.setSize(width, height, renderer.getPixelRatio());
     clouds.setSize(width, height);
@@ -144,6 +154,10 @@ export async function startScene(canvas, { level, titleStyle }) {
       }
       shared.look.value.copy(lookAlong(camera));
       shared.lookSpace.value.multiplyMatrices(backToEnd, shared.look.value);
+      if (moon) {
+        const { x, y, z } = moon.direction.clone().applyMatrix3(shared.look.value.clone().invert());
+        shared.moonAt.value.set(x, y).divideScalar(z > 0.1 ? z : 0.01);
+      }
       shared.time.value = time;
       shared.galaxyAt.value.set(...place.at).multiplyScalar(GALAXY_AWAY * (1 + 0.9 * (1 - MathUtils.smootherstep(depth, 0.35, 1))));
       if (depth > 1) shared.galaxyAt.value.z -= (depth - 1) * 3.2;
