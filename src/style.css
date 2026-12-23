@@ -1,7 +1,194 @@
-/* A plain look for now. The Designer replaces this once the summarizer works. */
-body { margin: 0; background: var(--background); color: var(--text); font: 1rem/1.6 var(--body-font), system-ui, sans-serif; }
-main { max-width: 44rem; margin: 0 auto; padding: 2rem 1.25rem; }
-textarea { width: 100%; box-sizing: border-box; font: inherit; }
+/* The look of the page. Its three colors and two fonts come from settings.js. */
+
+/* Only the widest, boldest cut of Archivo, to keep the download small. */
+@font-face {
+  font-family: Archivo;
+  font-weight: 800;
+  src: url("/fonts/archivo-latin.woff2") format("woff2");
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215;
+}
+@font-face {
+  font-family: Archivo;
+  font-weight: 800;
+  src: url("/fonts/archivo-latin-ext.woff2") format("woff2");
+  font-display: swap;
+  unicode-range: U+0100-02BA, U+1E00-1E9F, U+1EF2-1EFF, U+20A0-20AB, U+20AD-20C0, U+2113;
+}
+@font-face {
+  font-family: "Hanken Grotesk";
+  font-weight: 400 700;
+  src: url("/fonts/hanken-grotesk-latin.woff2") format("woff2");
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215;
+}
+@font-face {
+  font-family: "Hanken Grotesk";
+  font-weight: 400 700;
+  src: url("/fonts/hanken-grotesk-latin-ext.woff2") format("woff2");
+  font-display: swap;
+  unicode-range: U+0100-02BA, U+1E00-1E9F, U+1EF2-1EFF, U+20A0-20AB, U+20AD-20C0, U+2113;
+}
+
+*, ::before, ::after { box-sizing: border-box; }
+
+:root {
+  --faint: color-mix(in srgb, var(--text) 72%, var(--background));
+  --line: color-mix(in srgb, var(--accent) 34%, transparent);
+  --glass: color-mix(in srgb, var(--background) 74%, transparent);
+  color-scheme: dark;
+  accent-color: var(--accent);
+}
+
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--text);
+  font: 1.0625rem/1.6 var(--body-font), system-ui, sans-serif;
+  -webkit-text-size-adjust: 100%;
+}
+h1, h2, p, ul { margin: 0; padding: 0; }
+h1, h2 { font-family: var(--headline-font), system-ui, sans-serif; font-weight: 800; text-wrap: balance; }
+button, textarea { font: inherit; color: inherit; }
+a { color: var(--accent); }
+::selection { background: var(--accent); color: var(--background); }
 [hidden] { display: none !important; }
 .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-a { color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+
+#scene {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 1.6s ease;
+}
+#scene.ready { opacity: 1; }
+
+/* ── The title over the sky ─────────────────────────────────────────────── */
+
+.title-card { text-align: center; }
+h1 {
+  font-size: min(11.2vw, 30vh);
+  line-height: 0.92;
+  letter-spacing: -0.03em;
+  text-transform: uppercase;
+  color: transparent;
+  background: linear-gradient(180deg, #fff 8%, var(--text) 42%, var(--accent) 88%) text;
+  filter: drop-shadow(0 0.02em 0.12em rgb(255 176 110 / 0.35));
+}
+@media (max-aspect-ratio: 1) { h1 { font-size: 15.4vw; } }
+.tagline { text-shadow: 0 0 1em rgb(20 30 55 / 0.7); font-size: clamp(1.05rem, 1.7vw, 1.5rem); font-weight: 500; }
+.scroll-hint { font-size: 0.8rem; font-weight: 600; letter-spacing: 0.32em; text-transform: uppercase; }
+
+/* ── The journey: a fixed stage as big as the screen ────────────────────── */
+
+[data-mode="journey"], [data-mode="journey"] body { height: 100%; overflow: hidden; overscroll-behavior: none; touch-action: pinch-zoom; }
+[data-mode="journey"] main { position: fixed; inset: 0; overflow: clip; }
+[data-mode="journey"] .title-card {
+  --gone: 0;
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  gap: 1rem;
+  padding: 12vh 4vw 0;
+  opacity: calc(1 - var(--gone));
+  transform: translateY(calc(var(--gone) * -22vh)) scale(calc(1 + var(--gone) * 0.35));
+  pointer-events: none;
+}
+[data-mode="journey"] .scroll-hint {
+  position: absolute;
+  bottom: 4vh;
+  padding: 0.6em 1.4em 0.6em 1.72em;
+  border: 1px solid var(--line);
+  border-radius: 9in;
+  background: var(--glass);
+}
+[data-mode="journey"] .tool {
+  --here: 0;
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  padding: 3vh max(5vw, 1rem);
+  opacity: var(--here);
+  transform: scale(calc(0.9 + 0.1 * var(--here)));
+}
+[data-mode="journey"] .away { pointer-events: none; }
+[data-mode="journey"] .title-card.away { visibility: hidden; }
+
+/* ── The tool ───────────────────────────────────────────────────────────── */
+
+.panel {
+  width: min(100%, 40rem);
+  max-height: calc(100vh - 6vh);
+  max-height: calc(100dvh - 6vh);
+  padding: clamp(1.25rem, 3vw, 2.5rem);
+  border: 1px solid var(--line);
+  border-radius: 1.5rem;
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(24px) saturate(1.3);
+  backdrop-filter: blur(24px) saturate(1.3);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12), 0 2rem 6rem rgb(0 0 0 / 0.5);
+}
+.panel h2 { font-size: clamp(1.6rem, 3.4vw, 2.5rem); line-height: 1.08; letter-spacing: -0.02em; }
+.intro { margin: 0.8rem 0 1.4rem; color: var(--faint); }
+textarea {
+  display: block;
+  width: 100%;
+  min-height: 8rem;
+  padding: 1rem 1.1rem;
+  resize: none;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: rgb(0 0 0 / 0.35);
+  touch-action: pan-y pinch-zoom;
+}
+textarea::placeholder { color: var(--faint); opacity: 0.8; }
+textarea:focus-visible { outline-offset: 0; }
+.actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1.1rem; }
+.pick { position: relative; display: inline-flex; }
+.main, .quiet {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 3rem;
+  padding: 0.6rem 1.6rem;
+  border: 1px solid transparent;
+  border-radius: 9in;
+  font-weight: 700;
+  cursor: pointer;
+}
+.main { background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 78%, white), var(--accent)); color: var(--background); }
+.quiet { background: none; border-color: var(--line); color: var(--text); }
+.quiet:hover { border-color: var(--accent); }
+.unseen:focus-visible + .quiet { outline: 2px solid var(--accent); outline-offset: 4px; }
+.chosen { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; }
+.status:not(:empty), .problem:not(:empty) { margin-top: 1rem; }
+.problem { color: var(--accent); }
+
+#summary { display: flex; flex-direction: column; gap: 1.25rem; }
+[data-tool="done"] #ask { display: none; }
+#summary-title { outline: none; margin-bottom: 1.4rem; }
+#bullets { list-style: none; display: grid; gap: 0.95rem; }
+#bullets li { position: relative; padding-left: 1.6rem; overflow-wrap: anywhere; }
+#bullets li::before { content: ""; position: absolute; left: 0.15rem; top: 0.58em; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--accent); }
+#bullets li:nth-child(-n + 5) { font-size: 1.15em; font-weight: 600; }
+.note { margin-top: 1.4rem; color: var(--faint); }
+#summary footer { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 0.75rem; }
+.source, .left { color: var(--faint); font-size: 0.95rem; }
+.source { width: 100%; }
+[data-mode="journey"] .list { overflow-y: auto; overscroll-behavior: contain; min-height: 0; touch-action: pan-y pinch-zoom; scrollbar-width: thin; scrollbar-color: var(--accent) transparent; padding-right: 0.75rem; }
+
+/* ── Without movement or 3D: a normal page ──────────────────────────────── */
+
+[data-mode="still"] main { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 3rem; justify-items: center; padding: 9vh 1rem 6vh; }
+[data-mode="still"] h1 { font-size: min(10.5vw, 7rem); }
+[data-mode="still"] .tagline { margin-top: 1rem; }
+[data-mode="still"] .scroll-hint { display: none; }
+[data-mode="still"] .panel { max-height: none; }
+[data-mode="still"] .tool { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; }
+html:not([data-mode]) main { visibility: hidden; }

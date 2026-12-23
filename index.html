@@ -22,17 +22,18 @@
   <script type="module" src="/src/main.js"></script>
 </head>
 <body>
+  <canvas id="scene" aria-hidden="true"></canvas>
   <main>
-    <header class="opening">
+    <header class="title-card" id="title-card">
       <h1>{{siteName}}</h1>
-      <p>{{tagline}}</p>
+      <p class="tagline">{{tagline}}</p>
       <p class="scroll-hint">{{scrollHint}}</p>
     </header>
 
     <section class="tool" id="tool">
       <form class="panel" id="ask" novalidate>
         <h2>{{words.heading}}</h2>
-        <p>{{words.intro}}</p>
+        <p class="intro">{{words.intro}}</p>
         <label class="unseen" for="input">{{words.boxLabel}}</label>
         <textarea id="input" rows="3" placeholder="{{words.placeholder}}" autocomplete="off" spellcheck="false"></textarea>
         <p class="chosen" id="chosen" hidden>
@@ -51,9 +52,11 @@
       </form>
 
       <article class="panel" id="summary" hidden>
-        <h2 id="summary-title" tabindex="-1"></h2>
-        <ul id="bullets" role="list"></ul>
-        <p class="note" id="note" hidden></p>
+        <div class="list" tabindex="0" role="group" aria-labelledby="summary-title">
+          <h2 id="summary-title" tabindex="-1"></h2>
+          <ul id="bullets" role="list"></ul>
+          <p class="note" id="note" hidden></p>
+        </div>
         <footer>
           <button type="button" class="main" id="copy">{{words.copy}}</button>
           <button type="button" class="quiet" id="again">{{words.another}}</button>
