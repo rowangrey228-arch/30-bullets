@@ -33,12 +33,13 @@ const float SOFT = 2.5;        // the same for soft light, and how the block of 
 const float NEARNESS = 3.0;
 // Moonlight on its way through a cloud, scattered once, a few times and many times:
 const vec3 STOPS = vec3(26.0, 9.0, 2.5);     // how quickly the cloud stops it,
-const vec3 KEEPS = vec3(0.40, 0.30, 0.20);   // how much it keeps its direction (0 = not at all, 1 = fully),
-const vec3 COUNTS = vec3(0.27, 0.19, 0.06);  // and how much of it there is
-const float SKYLIGHT = 0.14;   // how much light the clouds get from the sky, compared with the moonlight
-const float FOLDS = 0.15;      // how much light is left in the folds between the billows,
+const vec3 KEEPS = vec3(0.60, 0.20, 0.10);   // how much it keeps its direction (0 = not at all, 1 = fully),
+const vec3 COUNTS = vec3(0.12, 0.22, 0.06);  // and how much of it there is
+const float SKYLIGHT = 0.10;   // how much light the clouds get from the sky, compared with the moonlight,
+const float LEAST = 0.04;      // and how much is left in the deepest folds, where it only comes from other clouds
+const float FOLDS = 0.05;      // how much light is left in the folds between the billows,
 const float TOPS = 1.25;       // and how much falls on top of them
-const vec2 HAZE_REACH = vec2(0.02, 0.25);   // how thick the air is above the deck, and below it
+const float HAZE = 0.026;      // how quickly the air hides what is far away
 const float FARTHEST = 70.0;
 const float SHORTEST = 0.080;  // the first step of a ray
 const float LONGER = 0.038;    // how much longer the steps get on the way
@@ -73,10 +74,8 @@ vec3 towardsCamera(vec3 ray) {
 }
 
 // Air in front of the clouds: bluish close by, the color of the horizon far away.
-// Below the deck it's thicker, so that the underside melts into the darkness without a border.
 vec3 throughAir(vec3 color, float hidden, float reach, vec3 ray) {
-  float air = mix(HAZE_REACH.y, HAZE_REACH.x, smoothstep(UNDERSIDE, UNDERSIDE + 0.5, eye.y));
-  float faded = 1.0 - exp(-pow(reach * air, 1.4));
+  float faded = 1.0 - exp(-pow(reach * HAZE, 1.4));
   vec3 far = skyAt(normalize(vec3(ray.x, max(ray.y, 0.012), ray.z)));
   return mix(color, mix(haze, far, smoothstep(0.0, 0.7, faded)) * hidden, faded);
 }
@@ -89,9 +88,8 @@ vec3 lightAt(vec3 p, vec3 ray, float t, float blur, vec3 onward, float open) {
   vec3 straight = max(onward * pow(vec3(through), STOPS / SOFT) - 0.004, 0.0);
   if (straight.x + straight.y + straight.z > 0.0) straight *= exp(-STOPS * closeBy(p, reach, blur));
   float sky = textureLod(lit, inBlock(p + ray * 0.25), 0.0).g;
-  float swells = deckAt(p, 3.0).a;
   float light = straight.x + straight.y + straight.z + SKYLIGHT * sky * sky;
-  return tinted(light * mix(FOLDS, TOPS, open) * mix(0.8, 1.2, swells));
+  return tinted(LEAST + light * mix(FOLDS, TOPS, open) * swellsAt(p));
 }
 
 // The steps of a ray get longer with the distance. `n` counts them, also in parts.

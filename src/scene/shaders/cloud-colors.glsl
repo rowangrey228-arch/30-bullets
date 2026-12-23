@@ -10,5 +10,11 @@ vec3 tinted(float light) {
   return light * mix(sunlight, shadeHigh * (sunlight.g / shadeHigh.g), 1.2 * exp(-1.8 * light));
 }
 
+// Large soft patches in which clouds and mist are a little lighter or darker.
+float swellsAt(vec3 p) {
+  vec2 at = p.xz + drift;
+  return mix(0.4, 1.6, textureLod(map, vec2(0.8 * at.x + 0.6 * at.y, 0.8 * at.y - 0.6 * at.x) / (SEA * 2.0), 3.0).a);
+}
+
 // Where a ray stops, nothing is left to see. Even a hundredth of the moon would shine through as a ghost.
 float nothingLeft(float shows) { return max(shows - 0.01, 0.0) / 0.99; }
