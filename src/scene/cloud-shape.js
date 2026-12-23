@@ -15,6 +15,4 @@ export class CloudShape {
       goneFrom: { value: new Vector2(...[THIN, LAST].map((at) => cameraAt(at).eye.y)) },
     };
   }
-
-  setLens() {}
 }

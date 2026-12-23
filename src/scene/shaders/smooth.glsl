@@ -25,7 +25,7 @@ const float LONG = 192.0;     // how many frames a calm picture remembers
 const float SHORT = 14.0;     // and a fast one
 const float ENOUGH = 12.0;    // so many rays make a pixel calm
 const float FINEST = 0.47;    // how far a ray counts in the finished picture, in its pixels
-const float LOOSE = 1.25;     // how far from the usual an earlier color may be while moving
+const float LOOSE = 0.4;      // how far from the usual an earlier color may be while moving. With more, edges get a dotted outline.
 
 #include soften
 

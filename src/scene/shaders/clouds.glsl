@@ -190,6 +190,8 @@ void main() {
     reach /= seen;
     color = throughAir(color, 1.0 - shows, reach, ray);
   }
+  // Where the ray stopped, nothing is left to see. Even a hundredth of the moon would shine through as a ghost.
+  shows = max(shows - 0.01, 0.0) / 0.99;
   if (!passed) front = vec4(color, shows);
   light = vec4(color, shows);
   distance_ = vec4(seen > 0.0 ? reach : FARTHEST, 0.0, 0.0, 1.0);

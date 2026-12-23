@@ -56,7 +56,6 @@ export class Clouds {
   setSize(width, height) {
     if (this.screen.x !== width || this.screen.y !== height) this.restart();
     this.screen.set(width, height);
-    this.shape.setLens(this.uniforms.lens.value);
   }
 
   /** `level` comes from quality.js. It can change at any time without a visible jump. */
