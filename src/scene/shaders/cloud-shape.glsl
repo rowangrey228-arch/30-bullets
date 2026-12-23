@@ -47,7 +47,7 @@ float mistAt(vec3 p) {
 
 float clearAround(vec3 p) {
   vec4 deck = deckAt(p, 0.0);
-  float away = max(max(p.y - deck.r, deck.g - p.y) - ROUGH, 0.0) * 0.7;
+  float away = max(max(p.y - deck.r, UNDERSIDE - p.y) - ROUGH, 0.0) * 0.7;
   // The light is the same wherever the camera is, because cloud-light.glsl only asks for more than 0.6.
   return max(away, min(0.5 * CLOSE * arriving() - distance(p, eye), 0.6));
 }
@@ -64,31 +64,30 @@ float cloudAt(vec3 p, float blur, int detail) {
     }
   }
   vec4 deck = deckAt(p, max(blur - 1.0, 0.0));
-  float depth = min((deck.r - p.y) * deck.b, p.y - deck.g);   // how deep in the deck, negative outside
+  float depth = min((deck.r - p.y) * deck.b, p.y - UNDERSIDE);   // how deep in the deck, negative outside
   within = depth;
+  standsOut = deck.g;
   if (depth < -ROUGH) return 0.0;
-  float rises = clamp((p.y - deck.g) / (deck.r - deck.g), 0.0, 1.0);   // 0 at the underside, 1 at the top
+  float rises = clamp((p.y - UNDERSIDE) / (deck.r - UNDERSIDE), 0.0, 1.0);   // 0 at the underside, 1 at the top
   float soft = 0.15;
   if (detail > 0) {
-    // Firm billows on the top, softer ones below. Outside of the deck there are none,
-    // because no lump of cloud ever hangs in the air on its own.
-    float high = mix(0.25, 0.42, rises) * smoothstep(-ROUGH, 0.0, depth);
+    // Low, round billows, looked up at the height of the deck. So every place has exactly one top,
+    // and no lump of cloud ever hangs in the air on its own.
+    float high = mix(0.13, 0.21, rises) * smoothstep(-ROUGH, 0.0, depth);
     vec3 q = vec3(p.x + drift.x, p.y * 1.25, p.z + drift.y);
-    vec4 n = textureLod(shapes, TURNED * q / TILE, blur);
+    vec4 n = textureLod(shapes, TURNED * vec3(q.x, deck.r * 1.25, q.z) / TILE, blur);
     float big = smoothstep(0.15, 0.80, n.r);
     depth += (big - 0.5) * high;
-    standsOut = big;
-    soft = mix(0.2, mix(0.08, 0.03, big), rises);
+    standsOut = clamp(standsOut + (big - 0.5) * 0.4, 0.0, 1.0);
+    soft = mix(0.2, mix(0.15, 0.08, big), rises);
     if (detail > 1 && depth > -0.1) {
       vec4 f = textureLod(fine, (q * TURNED + (n.bab - 0.5) * 0.12) / FINE, blur + 1.6);
       float small = smoothstep(0.2, 0.8, f.r);
-      depth += (small - 0.5) * high * 0.5;
-      standsOut = (big + small) * 0.5;
+      depth += (small - 0.5) * high * 0.25;
       float near = 1.0 - smoothstep(0.8, 2.4, distance(p, eye));
       if (near > 0.0 && depth > -0.04) {
         vec4 g = textureLod(fine, (q + (f.bab - 0.5) * 0.02) / 0.087, 0.0);
-        depth += (g.r - 0.5) * high * 0.14 * near;
-        standsOut += (g.r - 0.5) * 0.5 * near;
+        depth += (g.r - 0.5) * high * 0.07 * near;
       }
     }
   }
