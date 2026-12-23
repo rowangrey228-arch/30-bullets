@@ -2,7 +2,9 @@
 
 A one-page website. You paste text or a link, and it gives you the real information in 30 bullet points.
 
-The site is built and tested, and Vercel already shows a preview of it. **It can't write bullets yet**, because it needs a Claude key from you. The steps are under [Switch it on](#switch-it-on).
+**See it now:** open the [preview](https://30-bullets-git-claude-optimistic-carson-fttgd3-30-1eb3.vercel.app). Only you can open it, with your Vercel login. It always shows the newest version.
+
+The site needs a Claude key from you before it can write bullets. The steps are under [Switch it on](#switch-it-on).
 
 ## What works
 
@@ -66,7 +68,7 @@ Vercel only gives the key to versions made after you saved it. So if the site al
 
 ### 3. Make this version the live one
 
-The finished site is on a separate branch. Bringing it into `main` publishes it.
+The finished site is on a separate branch. Bringing it into `main` publishes it. Until you do this, your project's main address says "404: NOT_FOUND", because `main` holds only your documents.
 
 1. Open [this page](https://github.com/rowangrey228-arch/30-bullets/compare/main...claude/optimistic-carson-fttgd3?expand=1).
 2. Click **Create pull request**.
@@ -92,11 +94,12 @@ Vercel updates your site by itself in a minute or two. If you made a typo, the u
 
 | The site says | What to do |
 |---|---|
+| "404: NOT_FOUND" | You opened the main address, but the site isn't on `main` yet. Do [step 3](#3-make-this-version-the-live-one), or open the [preview](https://30-bullets-git-claude-optimistic-carson-fttgd3-30-1eb3.vercel.app). |
 | "This site isn't switched on yet" | This version has no Claude key. Do step 2, then redeploy. |
 | "This site needs a fix from its owner" | The key or the model name is wrong. On a preview, the site says below the message what to fix. On the public site, try again, then open your project on Vercel and click **Logs**. The red line says what to fix. The free plan keeps it for only an hour. |
 | "This site has used up its budget for now" | You reached your spending limit, or your credit ran out. Raise it at [Spend limits](https://platform.claude.com/spending/spend-limits). |
 
-**To redeploy** after you change the key: open your project on Vercel, click **Deployments**, click the three dots next to the top one, then **Redeploy**.
+**To redeploy** after you change the key: open your project on Vercel and click **Deployments**. Find the top one marked **Production**, or the top one marked **Preview** if you haven't done step 3 yet. Click the three dots next to it, then **Redeploy**.
 
 **If the key ever leaks**, delete it at [API keys](https://platform.claude.com/keys/api-keys), make a new one, change it in Vercel and redeploy.
 
