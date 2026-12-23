@@ -5,11 +5,12 @@ import settings from '../settings.js';
 
 export const DEEPEST = 1.6;
 
-const SCREEN = 620;        // one "screen" of scrolling in settings.js, in pixels of wheel movement
+const STEADY = 1000;       // pixels of wheel movement in one second of steady scrolling
+const SCREEN = 620;        // what a swipe over the whole screen counts, and a wheel that reports whole pages
 const PAUSE = 220;         // milliseconds without movement that end one push
 const STIFFNESS = 5;       // how eagerly the camera follows
-const FASTEST = 0.85;      // most of the journey it may cover in a second
-const { introLength, scrollDownDivesIn } = settings.motion;
+const { introSeconds, scrollDownDivesIn } = settings.motion;
+const FASTEST = 1.8 / introSeconds;   // most of the journey it may cover in a second
 const DIRECTION = scrollDownDivesIn ? 1 : -1;
 
 const KEYS = {
@@ -22,7 +23,7 @@ export function startZoom() {
   let speed = 0;
 
   const goTo = (goal) => { target = Math.min(Math.max(goal, 0), DEEPEST); };
-  const push = (pixels) => goTo(target + (DIRECTION * pixels) / (SCREEN * introLength));
+  const push = (pixels) => goTo(target + (DIRECTION * pixels) / (STEADY * introSeconds));
 
   const listening = new AbortController();
   const { signal } = listening;

@@ -1,4 +1,4 @@
-// The sunset as a strip of colors, so that the picture only has to look them up.
+// The sky as a strip of colors, so that the picture only has to look them up.
 import { DataTexture, DataUtils, HalfFloatType, LinearFilter, RGBAFormat } from 'three';
 import { lightFor, skyAwayFromSun, skyNearSun } from './colors.js';
 

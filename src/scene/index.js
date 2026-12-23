@@ -1,11 +1,15 @@
-// The whole background: sky, clouds, title, galaxy and stars. The page calls
+// The whole background: sky, clouds, glass, title, galaxy and stars. The page calls
 // `draw` for every frame and says how deep the camera is.
 import { MathUtils, Matrix3, Vector2, Vector3, WebGLRenderer } from 'three';
 import settings from '../../settings.js';
 import { cameraAt, lookAlong } from './camera.js';
+import { CloudLight } from './cloud-light.js';
+import { CloudShape } from './cloud-shape.js';
 import { Clouds } from './clouds.js';
-import { galaxy as galaxyColors, lightFor, sunGlow } from './colors.js';
+import { lightFor, sun } from './colors.js';
+import { galaxy as galaxyColors } from './galaxy-colors.js';
 import { GalaxyPainter, turnGalaxy } from './galaxy.js';
+import { Glass } from './glass.js';
 import { makeNoise } from './noise.js';
 import { LENS, placeGalaxy } from './placing.js';
 import { ScreenPass } from './screen-pass.js';
@@ -13,15 +17,22 @@ import { makeSky } from './sky.js';
 import { Stars } from './stars.js';
 import { Title } from './title.js';
 import backdropShader from './shaders/backdrop.glsl?raw';
+import glassShader from './shaders/glass.glsl?raw';
 import skyShader from './shaders/sky.glsl?raw';
+import softenShader from './shaders/soften.glsl?raw';
 import spaceShader from './shaders/space.glsl?raw';
 import titleShader from './shaders/title.glsl?raw';
+import toneShader from './shaders/tone.glsl?raw';
 
 const GALAXY_AWAY = 10;
 const CLOUDS_END = 0.70;      // deeper than this no cloud is left in view
 const TITLE_END = 0.24;       // deeper than this the title is out of view
 
 const value = (of) => ({ value: of });
+
+const backdropWithParts = Object.entries({
+  space: spaceShader, tone: toneShader, sky: skyShader, soften: softenShader, title: titleShader, glass: glassShader,
+}).reduce((whole, [name, part]) => whole.replace(`#include ${name}`, () => part), backdropShader);
 
 /**
  * `titleStyle` holds the words and the font of the title. Without it there is no
@@ -60,13 +71,14 @@ export async function startScene(canvas, { level, titleStyle }) {
   };
 
   const backdrop = (defines) => new ScreenPass({
-    shader: backdropShader.replace('#include sky', skyShader).replace('#include space', spaceShader).replace('#include title', titleShader),
+    shader: backdropWithParts,
     uniforms: shared,
     defines,
   });
 
   let clouds = null;
   let title = null;
+  let glass = null;
   let withSky = null;
   if (titleStyle) {
     title = new Title(titleStyle);
@@ -75,17 +87,18 @@ export async function startScene(canvas, { level, titleStyle }) {
       drift: value(new Vector2()),
       sky: value(makeSky()),
       map: value(map),
-      sun: value(new Vector3()),
-      lamp: value(new Vector3()),
-      sunGlow: value(lightFor(sunGlow)),
+      sun: value(sun),
       ...title.uniforms,
     });
-    clouds = new Clouds(shared, shapes);
+    glass = new Glass(shared);
+    Object.assign(shared, glass.uniforms);
+    const shape = new CloudShape({ shapes });
+    clouds = new Clouds(shared, shape, new CloudLight(shared, shape));
     withSky = backdrop({ SKY: 1 });
   }
   const onlySpace = backdrop({});
   const stars = new Stars(shared, settings.motion.stars);
-  await Promise.all([painter, clouds, withSky, onlySpace, stars].map((part) => part?.prepare(renderer)));
+  await Promise.all([painter, clouds, glass, withSky, onlySpace, stars].map((part) => part?.prepare(renderer)));
 
   let place;
   function resize() {
@@ -97,12 +110,8 @@ export async function startScene(canvas, { level, titleStyle }) {
     shared.galaxySize.value = place.size * GALAXY_AWAY;
     stars.uniforms.pixel.value = (height / 2) * renderer.getPixelRatio();
     if (!titleStyle) return;
-
-    // The sun stands to the right, and closer to the middle on a narrow screen.
-    const side = Math.atan(shared.lens.value.x * 0.36);
-    aim(shared.sun.value, side, 0.052);
-    aim(shared.lamp.value, side, 0.16);
     title.setSize(width, height, renderer.getPixelRatio());
+    glass.setSize(width, height, renderer.getPixelRatio());
     clouds.setSize(width, height);
   }
 
@@ -151,6 +160,7 @@ export async function startScene(canvas, { level, titleStyle }) {
         clouds.draw(renderer);
         [shared.clouds.value, shared.cloudsInFront.value] = clouds.picture.textures;
         shared.cloudPixels.value.set(clouds.picture.width, clouds.picture.height);
+        if (shared.titleShown.value > 0) glass.draw(renderer);
       }
       shared.cloudy.value = cloudy;
       (cloudy ? withSky : onlySpace).draw(renderer);
@@ -164,8 +174,4 @@ export async function startScene(canvas, { level, titleStyle }) {
       if (broken) throw new Error(`This graphics card can't draw the scene: ${broken}`);
     },
   };
-}
-
-function aim(direction, side, up) {
-  direction.set(Math.sin(side) * Math.cos(up), Math.sin(up), -Math.cos(side) * Math.cos(up));
 }

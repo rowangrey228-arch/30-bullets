@@ -1,7 +1,7 @@
 // Stands the site's name in the sky, where it fills its part of the first view.
 import { Vector2, Vector3 } from 'three';
 import { cameraAt } from './camera.js';
-import { title as colors } from './colors.js';
+import { lamp } from './colors.js';
 import { drawLetters } from './letters.js';
 import { LENS } from './placing.js';
 
@@ -20,7 +20,7 @@ export class Title {
       titleSize: { value: new Vector2() },
       titleLetter: { value: 1 },
       titleShown: { value: 1 },
-      ...Object.fromEntries(Object.entries(colors).map(([name, value]) => [name, { value }])),
+      titlePaint: { value: lamp('#F7F8F8') },
     };
   }
 

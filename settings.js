@@ -7,8 +7,8 @@
 //    2. Keep the quote marks and the comma at the end of the line.
 //    3. If your words contain an apostrophe, write it like this: don\'t
 //
-//  If a change breaks something, your live site keeps showing the last good
-//  version, so you can't take it down by making a mistake here.
+//  If a change breaks something, the site keeps showing its last good version,
+//  so you can't take it down by making a mistake here.
 //
 //  Never put a password or an API key in this file. Visitors can read it.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -136,7 +136,8 @@ export default {
   // These two fonts come with the site. To use others, pick them at
   // fonts.google.com and write their names here exactly as Google does.
   fonts: {
-    headline: 'Noto Serif Display',   // The title in the sky and the headlines.
+    title: 'Noto Serif Display',      // The big name in the sky.
+    headline: 'Noto Serif Display',   // The headlines in the tool.
     body: 'Hanken Grotesk',           // Everything else.
   },
 
@@ -144,8 +145,9 @@ export default {
   // ── MOVEMENT ───────────────────────────────────────────────────────────────
 
   motion: {
-    // How long the opening journey is, in screens of scrolling. 2 to 3 is best.
-    introLength: 2.6,
+    // How long the way from the sky down to the box takes, in seconds of steady
+    // scrolling with a mouse wheel. Higher is longer.
+    introSeconds: 3,
 
     // Which way the scroll wheel flies. true means scrolling down dives into
     // the clouds. false turns it round: scrolling up dives in.

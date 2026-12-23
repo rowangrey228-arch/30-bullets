@@ -4,7 +4,7 @@ import {
   BufferGeometry, CustomBlending, DataTexture, FloatType, GLSL3, HalfFloatType, NearestFilter, OneFactor,
   OrthographicCamera, Points, RawShaderMaterial, RGBAFormat, Vector2, WebGLRenderTarget,
 } from 'three';
-import { starColors } from './colors.js';
+import { starColors } from './galaxy-colors.js';
 import { repeatable, spotInGalaxy } from './placing.js';
 import { ScreenPass } from './screen-pass.js';
 import homeShader from './shaders/star-home.glsl?raw';

@@ -153,7 +153,6 @@ async function readPdfFile(file) {
 
 function setState(state) {
   document.documentElement.dataset.tool = state;
-  window.dispatchEvent(new CustomEvent('tool', { detail: { state } }));
 }
 
 function showStage(stage) {

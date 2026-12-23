@@ -8,7 +8,8 @@ const MOST = settings.summarizer.longestText;
 
 /**
  * Something the visitor should read about. `pasteInstead` means pasting the text would help.
- * `forOwner` says what to fix, and only arrives in the owner's private preview.
+ * `forOwner` says what to fix. The server only sends it in the owner's private preview.
+ * When the host itself fails, it holds the host's error code, wherever that happens.
  */
 export class Problem extends Error {
   constructor(code, { message = errors[code], pasteInstead = false, forOwner = '' } = {}) {

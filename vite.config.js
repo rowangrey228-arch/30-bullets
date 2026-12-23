@@ -2,10 +2,11 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { defineConfig } from 'vite';
+import { otherFonts } from './scripts/other-fonts.js';
 import settings from './settings.js';
 
 export default defineConfig({
-  plugins: [settingsInPage(), pdfAlphabets(), summaries()],
+  plugins: [settingsInPage(), fontsInPage(), pdfAlphabets(), summaries()],
   build: { target: ['es2022', 'safari16'], chunkSizeWarningLimit: 1000 },
 });
 
@@ -21,6 +22,15 @@ function settingsInPage() {
         return value.replace(/[&<>"]/g, (sign) => `&#${sign.charCodeAt(0)};`);
       }),
     },
+  };
+}
+
+/** Loads the fonts named in settings.js that don't come with the site. */
+function fontsInPage() {
+  const css = readFileSync(new URL('./src/style.css', import.meta.url), 'utf8');
+  return {
+    name: 'fonts-in-page',
+    transformIndexHtml: () => otherFonts(settings.fonts, css).map((href) => ({ tag: 'link', attrs: { rel: 'stylesheet', href } })),
   };
 }
 

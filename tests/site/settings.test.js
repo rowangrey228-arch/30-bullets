@@ -21,7 +21,7 @@ test('the settings as they are have no mistakes', () => {
 test('typical mistakes are explained', () => {
   assert.match(changed((s) => { s.colors.accent = 'gold'; }), /colors\.accent needs a color code/);
   assert.match(changed((s) => { s.motion.stars = '24000'; }), /motion\.stars needs a whole number/);
-  assert.match(changed((s) => { s.motion.introLength = 60; }), /motion\.introLength needs a number from 1 to 6/);
+  assert.match(changed((s) => { s.motion.introSeconds = 60; }), /motion\.introSeconds needs a number from 1 to 20/);
   assert.match(changed((s) => { delete s.words.copy; }), /words\.copy is missing/);
   assert.match(changed((s) => { s.siteName = ' '; }), /siteName needs some words/);
   assert.match(changed((s) => { s.words.errors.too_long = 'Max {max}'; }), /can't fill in/);

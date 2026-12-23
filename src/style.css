@@ -1,4 +1,4 @@
-/* The look of the page. Its three colors and two fonts come from settings.js. */
+/* The look of the page. Its colors and fonts come from settings.js. */
 
 /* Noto Serif Display in its blackest, narrowest cut, drawn 1.3 times as tall. */
 @font-face {
@@ -72,6 +72,7 @@ a { color: var(--accent); text-underline-offset: 0.2em; }
 
 .title-card { text-align: center; }
 h1 {
+  font-family: var(--title-font), Georgia, serif;
   text-transform: uppercase;
   line-height: 1;
   overflow-wrap: anywhere;
@@ -104,8 +105,8 @@ h1 {
 /* ── The journey: a fixed stage as big as the screen ────────────────────── */
 
 [data-mode="journey"], [data-mode="journey"] body { height: 100%; overflow: hidden; overscroll-behavior: none; touch-action: pinch-zoom; }
-/* The evening sky, until the real one is ready. */
-:is([data-mode="journey"], html:not([data-mode])) body { background: linear-gradient(#1b2944, #2b3f66 28%, #56658a 44%, #e3a083 56%, #ffdcb0 61%, #9a90a8 64%, #5b6796) fixed; }
+/* The sky, until the real one is ready. */
+:is([data-mode="journey"], html:not([data-mode])) body { background: linear-gradient(#4a80ba, #8cb5da 30%, #c3d6e4 46%, #e6e3db 52%, #d3dee8 58%, #aec3d8) fixed; }
 [data-mode="journey"] main { position: fixed; inset: 0; overflow: clip; }
 [data-mode="journey"] .title-card {
   --gone: 0;
@@ -268,7 +269,7 @@ textarea:focus-visible {
 .chosen { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.8rem; overflow-wrap: anywhere; }
 .status:not(:empty), .problem:not(:empty) { margin-top: 1.1rem; }
 .problem { color: var(--bright); font-weight: 600; overflow-wrap: anywhere; }
-/* What to fix, on the owner's private preview only. */
+/* What the owner needs to know to fix it. */
 .for-owner { display: block; margin-top: 0.6rem; color: var(--text); font-size: 0.95rem; font-weight: 400; }
 
 /* One panel at a time: the bullets take the place of the box. */

@@ -1,7 +1,7 @@
 // The galaxy. Its picture is painted once and then only turned and tilted, so
 // it can be as detailed as we like without slowing anything down.
 import { LinearFilter, LinearMipmapLinearFilter, WebGLRenderTarget } from 'three';
-import { galaxy as colors } from './colors.js';
+import { galaxy as colors } from './galaxy-colors.js';
 import { WINDING } from './placing.js';
 import { ScreenPass } from './screen-pass.js';
 import noise from './shaders/noise.glsl?raw';

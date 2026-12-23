@@ -29,9 +29,10 @@ const RULES = {
   'colors.text': color,
   'colors.background': color,
   'colors.accent': color,
+  'fonts.title': font,
   'fonts.headline': font,
   'fonts.body': font,
-  'motion.introLength': number(1, 6),
+  'motion.introSeconds': number(1, 20),
   'motion.scrollDownDivesIn': yesOrNo,
   'motion.cloudSpeed': number(0, 5),
   'motion.stars': number(500, 200000, true),
@@ -103,7 +104,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   if (mistakes.length) {
     console.error('\nsettings.js needs a fix before the site can update:\n');
     for (const mistake of mistakes) console.error(`  • ${mistake}`);
-    console.error('\nYour live site is still showing the last good version.\n');
+    console.error('\nThe site is still showing its last good version.\n');
     process.exit(1);
   }
   console.log('settings.js looks good.');
