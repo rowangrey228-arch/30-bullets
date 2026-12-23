@@ -8,7 +8,7 @@ import {
   InterleavedBufferAttribute, LinearFilter, LinearMipmapLinearFilter, Mesh, OneFactor, OrthographicCamera, RawShaderMaterial,
   Vector3, WebGLRenderTarget,
 } from 'three';
-import { CRATER_REACH, DAB_REACH, craterMarks, drawChart, dustMarks } from './moon-marks.js';
+import { CHART, CRATER_REACH, DAB_REACH, DARKEST, FILL, craterMarks, drawChart, dustMarks } from './moon-marks.js';
 import { ScreenPass } from './screen-pass.js';
 import craterShader from './shaders/moon-crater.glsl?raw';
 import dustShader from './shaders/moon-dust.glsl?raw';
@@ -16,26 +16,27 @@ import lightShader from './shaders/moon-light.glsl?raw';
 import markShader from './shaders/moon-mark.glsl?raw';
 
 const SIZE = 1024;             // pixels. On the screen it is about half as large, on a sharp display
-const CHART = 512;
-const FILL = 0.97;             // how much of its picture the moon covers, the same number as in moon.glsl
 
-// A few days before full moon: seen from there, the sun stands this many degrees to the right of us, and a little higher.
-const SUN = { right: 40, up: 6 };
+// Three days before full moon: seen from there, the sun stands this many degrees to the right of us, and a little higher.
+const SUN = { right: 40, up: 2 };
 
 const camera = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
 /** Paints it and returns what moon.glsl needs, by name. */
 export async function paintMoon(renderer) {
-  const chart = drawChart(CHART, FILL);
+  const chart = drawChart();
+  await breath();
   const fill = { value: FILL };
   const ground = new WebGLRenderTarget(SIZE, SIZE, { type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false });
   const picture = new WebGLRenderTarget(SIZE, SIZE, { minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, generateMipmaps: true, depthBuffer: false });
 
-  const craters = marks(craterMarks(chart, CHART, FILL), craterShader, CRATER_REACH, fill);
-  const dust = marks(dustMarks(), dustShader, DAB_REACH, fill);
+  const craters = marks(craterMarks(chart), craterShader, CRATER_REACH, fill);
+  await breath();
+  const dust = marks(dustMarks(chart), dustShader, DAB_REACH, fill);
   const [right, up] = [SUN.right, SUN.up].map((degrees) => (degrees * Math.PI) / 180);
   const light = new ScreenPass({
     shader: lightShader,
+    defines: { DARKEST: DARKEST.toFixed(2) },
     uniforms: {
       fill,
       chart: { value: chartPicture(chart) },
@@ -59,6 +60,11 @@ export async function paintMoon(renderer) {
   light.dispose();
   ground.dispose();
   return { moonPicture: { value: picture.texture } };
+}
+
+/** Lets the page answer to clicks and keys between two steps. */
+function breath() {
+  return new Promise((done) => { setTimeout(done); });
 }
 
 /** Eight numbers for each mark, of which the shader calls the first four `place` and the others `looks`. */

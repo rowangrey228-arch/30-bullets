@@ -26,29 +26,31 @@ void main() {
   vec2 twice = turned(outwards, outwards);
   vec2 thrice = turned(twice, outwards);
   float turn = kind.w * 6.283;
-  float r = far / middle.w * (1.0 + 0.045 * dot(thrice, vec2(cos(turn), sin(turn))) + 0.04 * dot(turned(twice, thrice), vec2(sin(turn * 3.0), cos(turn * 3.0))));
+  float r = far / middle.w * (1.0 + 0.022 * dot(thrice, vec2(cos(turn), sin(turn))) + 0.022 * dot(turned(twice, thrice), vec2(sin(turn * 3.0), cos(turn * 3.0))));
 
+  // The measured shapes: small ones are bowls, large ones have a flat floor and often a hill in the middle.
   float wide = 2.0 * middle.w * KM;
-  float deep = (wide < 11.0 ? 0.2 * wide : 1.044 * pow(wide, 0.301)) * kind.x;
-  float rim = min(0.038 * wide, 0.236 * pow(wide, 0.399)) * kind.x;
-  // Small ones are bowls, large ones have a flat floor and often a hill in the middle.
-  float level = mix(0.05, 0.66, smoothstep(12.0, 90.0, wide));
+  float deep = min(0.2 * wide, 1.044 * pow(wide, 0.301)) * kind.x;
+  float rim = min(0.037 * wide, 0.236 * pow(wide, 0.399)) * kind.x;
+  float level = min(0.031 * pow(wide, 0.765), 0.187 * pow(wide, 0.249));
   float height, slope;
   if (r < 1.0) {
     float wall = clamp((r - level) / (1.0 - level), 0.0, 1.0);
-    height = rim - deep + deep * pow(wall, 1.7);
-    slope = deep * 1.7 * pow(wall, 0.7) / (1.0 - level);
-    float hill = deep * 0.4 * smoothstep(28.0, 45.0, wide) * step(kind.z, 0.05) * exp(-r * r / 0.018);
+    height = rim - deep + deep * pow(wall, 1.4);
+    slope = deep * 1.4 * pow(wall, 0.4) * step(level, r) / (1.0 - level);
+    float hill = 0.032 * pow(wide, 0.9) * kind.x * smoothstep(28.0, 45.0, wide) * step(kind.z, 0.05) * exp(-r * r / 0.016);
     height += hill;
-    slope -= hill * r / 0.009;
+    slope -= hill * r / 0.008;
   } else {
     float end = 1.0 - smoothstep(1.5, REACH, r);
     height = rim * pow(r, -3.2) * end;
     slope = -3.2 * rim * pow(r, -4.2) * end;
   }
-  slope *= 1.0 / (wide * 0.5);
+  slope /= wide * 0.5;
 
   float bright = kind.y * (r < 1.0 ? 0.9 : exp(-(r - 1.0) * 1.8) * (1.0 - smoothstep(1.8, REACH, r)));
-  bright -= kind.z * 2.6 * (1.0 - smoothstep(0.74, 0.86, r));
+  // Steep walls keep their fresh, bright rock.
+  bright += 0.24 * sqrt(kind.x) * smoothstep(level, 0.8, r) * (1.0 - smoothstep(0.96, 1.25, r));
+  bright -= kind.z * 2.6 * (1.0 - smoothstep(level * 0.9 + 0.1, level + 0.2, r));
   ground = vec4(outwards * slope, height / KM, bright);
 }
