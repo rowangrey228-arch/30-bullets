@@ -19,11 +19,54 @@ test('a fast computer keeps the finest picture', () => {
 });
 
 test('a slow computer gets a simpler picture within two seconds', () => {
-  const used = use(watchSpeed({ start: 2, finest: 2 }), [16.7, 33, 60]);
-  assert.equal(used.at(-1), 0);
-  let time = 0;
-  const waited = used.findIndex((level, i) => { time += [16.7, 33, 60][level]; return level === 1; });
-  assert.ok(waited < 50, `it took ${waited} frames to notice`);
+  for (const times of [[16.7, 33, 60], [16.7, 16.7, 33]]) {
+    const used = use(watchSpeed({ start: 2, finest: 2 }), times);
+    const waited = used.findIndex((level) => level < 2) * times[2];
+    assert.ok(waited > 0 && waited <= 2000, `it took ${waited} milliseconds to notice`);
+    assert.equal(times[used.at(-1)], 16.7);
+  }
+});
+
+test('a very slow computer gets the simplest picture after a few frames', () => {
+  // More than 250 milliseconds for a frame was once taken for a hidden tab, so the slowest devices were never helped.
+  for (const [start, times] of [[1, [140, 300, 700]], [2, [140, 300, 700]], [1, [400, 800, 1600]]]) {
+    const used = use(watchSpeed({ start, finest: 2 }), times, 60);
+    assert.ok(used.indexOf(0) <= 3, `level ${used.join('')}`);
+    assert.deepEqual(new Set(used.slice(3)), new Set([0]));
+  }
+});
+
+test('a computer with 5 to 10 frames a second needn\'t wait long either', () => {
+  for (const times of [[45, 100, 200], [60, 120, 240]]) {
+    const used = use(watchSpeed({ start: 2, finest: 2 }), times, 200);
+    const waited = used.indexOf(0) * times[2];
+    assert.ok(waited > 0 && waited <= 2500, `it took ${waited} milliseconds`);
+    assert.deepEqual(new Set(used.slice(20)), new Set([0]));
+  }
+});
+
+test('a slow device keeps the simpler picture, even when that helps only a little', () => {
+  const used = use(watchSpeed({ start: 1, finest: 2 }), [95, 100, 160], 2000);
+  assert.deepEqual(new Set(used.slice(40)), new Set([0]));
+});
+
+test('a picture that is too slow only in the middle of the flight makes two flights stutter at most', () => {
+  for (const middle of [34, 60]) for (const top of [2000, 20000]) {
+    const speed = watchSpeed({ start: 2, finest: 2 });
+    const stutters = [];
+    for (let flight = 0; flight < 8; flight += 1) {
+      let frames = 0;
+      for (let time = 0; time < top; time += 16.7) speed.frame(16.7);     // the visitor looks at the first screen
+      for (let time = 0; time < 3000;) {                                  // and then flies for three seconds
+        const ms = [16.7, 16.7, middle][speed.level];
+        if (ms > 21) frames += 1;
+        time += ms;
+        speed.frame(ms);
+      }
+      stutters.push(frames);
+    }
+    assert.ok(stutters[0] < 40 && stutters.filter(Boolean).length <= 2, `slow frames in every flight: ${stutters}`);
+  }
 });
 
 test('a phone with time to spare gets a finer picture, but never the finest', () => {
@@ -50,7 +93,7 @@ test('a phone that saves power at 30 frames a second keeps its picture', () => {
 
 test('a hidden tab and single hiccups change nothing', () => {
   const speed = watchSpeed({ start: 2, finest: 2 });
-  for (let i = 0; i < 2000; i += 1) speed.frame(i % 40 === 0 ? 5000 : i % 7 === 0 ? 45 : 16.7);
+  for (let i = 0; i < 2000; i += 1) speed.frame(i % 40 < 2 ? 5000 : i % 7 === 0 ? 45 : 16.7);
   assert.equal(speed.level, 2);
 });
 
