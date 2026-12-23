@@ -1,6 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk';
 import settings from '../../settings.js';
-import { explainProblem, findKey, isAboutMoney, KEY_ADVICE, ownerFix, problem } from './problems.js';
+import { explainProblem, findKey, isAboutMoney, keyAdvice, ownerFix, problem } from './problems.js';
 import { systemPrompt, userMessage } from './prompt.js';
 
 // While Claude thinks it sends a sign of life about once a second, so after a minute of silence
@@ -59,7 +59,7 @@ export async function askClaude(source, { reminder, signal }) {
 /** Claude's library fills in whatever is missing from ANTHROPIC_... variables, so everything is set here. */
 function connect() {
   const apiKey = findKey();
-  if (/[^\x21-\x7e]/.test(apiKey)) throw ownerFix(KEY_ADVICE);
+  if (/[^\x21-\x7e]/.test(apiKey)) throw ownerFix(keyAdvice(apiKey));
   return new Anthropic({
     apiKey,
     authToken: null,

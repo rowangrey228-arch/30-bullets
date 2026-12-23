@@ -12,9 +12,20 @@ export function ownerFix(advice, cause) {
   return problem('owner_fix', { cause, advice });
 }
 
-export const KEY_ADVICE = 'Claude doesn\'t accept the key. Make a new one at '
-  + 'https://platform.claude.com/keys/api-keys, save it as ANTHROPIC_API_KEY where the site is hosted, '
-  + 'and deploy the site again.';
+const NEW_KEY = 'Make a new one at https://platform.claude.com/keys/api-keys and copy it from the window that '
+  + 'shows it, because the list only shows a shortened one. Save it as ANTHROPIC_API_KEY where the site is hosted, '
+  + 'then deploy the site again.';
+
+/** Why Claude may not accept this key, without giving any of it away. */
+export function keyAdvice(key) {
+  const reason = [
+    [/^sk-ant-admin/, 'it is an Admin key, which can\'t write summaries'],
+    [/…|\.\.|\*/, 'it is the shortened one from the list'],
+    [/[^\x21-\x7e]/, 'it has a space or another strange character in it'],
+    [/^(?!sk-ant-)/, 'it is not a Claude key, because those start with sk-ant-'],
+  ].find(([sign]) => sign.test(key))?.[1] ?? 'it was deleted, has expired, or a part is missing';
+  return `Claude doesn't accept the saved key. Most likely ${reason}. ${NEW_KEY}`;
+}
 
 const MONEY_ADVICE = 'Add credit at https://platform.claude.com/settings/billing, or raise your limit at '
   + 'https://platform.claude.com/spending/spend-limits.';
@@ -57,12 +68,13 @@ export function explainProblem(error, { billed }) {
   if (!status || status >= 500 || [408, 409, 429].includes(status)) {
     return problem('claude_busy', { cause: error, billed });
   }
-  return ownerFix(`${adviceFor(status)} Claude's answer: ${apiMessage ?? status}`, error);
+  return ownerFix(`${adviceFor(status, apiMessage)} Claude's answer: ${apiMessage ?? status}`, error);
 }
 
-function adviceFor(status) {
+function adviceFor(status, answer) {
   const { claudeModel } = settings.summarizer;
-  if (status === 401) return KEY_ADVICE;
+  if (status === 401) return keyAdvice(findKey());
+  if (/workspace/i.test(answer)) return `The key needs the Default workspace as its scope, not the whole organization. ${NEW_KEY}`;
   if (status === 403) return `The key isn't allowed to use '${claudeModel}'. Check your account at https://platform.claude.com.`;
   if (status === 404) return `There is no Claude model called '${claudeModel}'. Correct claudeModel in settings.js.`;
   return 'Claude doesn\'t accept the request. Check claudeModel and effort in settings.js.';

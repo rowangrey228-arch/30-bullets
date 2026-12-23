@@ -50,6 +50,25 @@ test('problems only the owner can fix put one line in the log', async (t) => {
   }
 });
 
+test('a rejected key gets the likely reason, and is never shown', async (t) => {
+  for (const [key, reason] of [
+    ['sk-ant-api03-R2D2abcd...igAA', /shortened one/],
+    ['sk-ant-api03-R2D2abcd…igAA', /shortened one/],
+    ['sk-ant-api03-R2D2 abcd', /strange character/],
+    ['sk-ant-admin01-R2D2abcd', /Admin key/],
+    ['R2D2abcd', /start with sk-ant-/],
+    ['sk-ant-api03-R2D2abcd', /deleted, has expired, or a part is missing/],
+  ]) {
+    process.env.ANTHROPIC_API_KEY = key;
+    const [line] = await fails(t, () => summarize('error-bad-key'), { code: 'owner_fix', billed: false });
+    assert.match(line, reason);
+    assert.doesNotMatch(line, /R2D2|abcd|igAA/);
+  }
+  const noWorkspace = { type: 'invalid_request_error', message: 'anthropic-workspace-id header is required.' };
+  const [line] = await fails(t, () => summarize({ status: 400, body: { type: 'error', error: noWorkspace } }), { code: 'owner_fix' });
+  assert.match(line, /Default workspace/);
+});
+
 test('every way of running out of money is recognised', async (t) => {
   for (const reply of [
     'error-own-limit', 'error-no-credit', 'error-monthly-cap',
