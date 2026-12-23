@@ -5,9 +5,10 @@ import { freeze } from '../../src/scene/glass-ice.js';
 import { condense, runDown } from '../../src/scene/glass-water.js';
 import { repeatable } from '../../src/scene/placing.js';
 
+// The real sizes at 1440 x 900 and at 390 x 844.
 const panels = {
-  laptop: { width: 5.6, height: 1.55, grain: 1 / 220 },
-  phone: { width: 4.6, height: 3.7, grain: 0.6 / 78 },
+  laptop: { width: 10.22, height: 2.23, grain: 0.00689 },
+  phone: { width: 7.91, height: 3.67, grain: 0.0104 },
 };
 
 function waterOn(panel, seed = 7) {
