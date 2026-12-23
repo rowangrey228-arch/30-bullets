@@ -263,6 +263,28 @@ await check('when the connection is lost, it says so', async (page) => {
   assert.equal(await problem(page), words.errors.offline);
 }, { allow: /ERR_INTERNET_DISCONNECTED/ });
 
+await check('after choosing a PDF, the keyboard goes on to the next button', async (page) => {
+  const next = () => page.evaluate(() => {
+    const { activeElement: button } = document;
+    return {
+      id: button.id,
+      says: document.getElementById(button.getAttribute('aria-describedby'))?.textContent,
+      hasFrame: getComputedStyle(button).outlineStyle !== 'none',
+    };
+  });
+  const says = words.pdfReady.replace('{name}', PDF.name);
+  await page.locator('#pdf').focus();
+  let [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.keyboard.press('Space')]);
+  await chooser.setFiles(PDF);
+  assert.deepEqual(await next(), { id: 'go', says, hasFrame: true });
+
+  // With the mouse, no frame appears around the button.
+  await page.getByRole('button', { name: words.pdfRemove }).click();
+  [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByText(words.pdfButton, { exact: true }).click()]);
+  await chooser.setFiles(PDF);
+  assert.deepEqual(await next(), { id: 'go', says, hasFrame: false });
+});
+
 await check('offline, a PDF says so as well', async (page) => {
   await page.locator('#pdf').setInputFiles(PDF);
   await page.context().setOffline(true);

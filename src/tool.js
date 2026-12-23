@@ -77,6 +77,7 @@ export function startTool() {
   });
 
   function choosePdf(file) {
+    const wasInUse = document.activeElement === picker;
     chosenPdf = file ?? null;
     if (!file) picker.value = '';
     box.hidden = Boolean(file);
@@ -84,6 +85,8 @@ export function startTool() {
     find('chosen').hidden = !file;
     find('chosen-name').textContent = file ? fill(words.pdfReady, { name: file.name }) : '';
     showProblem('');
+    // The picker is hidden now. So the keyboard goes on to the next button, which also reads out the name of the file.
+    if (file && wasInUse) go.focus();
   }
 
   async function summarize() {
