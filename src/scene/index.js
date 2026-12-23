@@ -30,7 +30,8 @@ import toneShader from './shaders/tone.glsl?raw';
 
 const GALAXY_AWAY = 10;
 const CLOUDS_END = 0.70;      // deeper than this no cloud is left in view
-const TITLE_END = 0.30;       // deeper than this the title is out of view
+const TITLE_END = 0.24;       // deeper than this the sign is out of view
+const TITLE_RISES = 1;        // how far it has glided up at depth 0.1. After that it goes faster and faster
 
 const value = (of) => ({ value: of });
 
@@ -81,7 +82,6 @@ export async function startScene(canvas, { level, titleStyle }) {
     defines,
   });
 
-  let shape = null;
   let clouds = null;
   let title = null;
   let glass = null;
@@ -102,7 +102,7 @@ export async function startScene(canvas, { level, titleStyle }) {
     });
     glass = new Glass(shared);
     Object.assign(shared, glass.uniforms);
-    shape = new CloudShape({ shapes });
+    const shape = new CloudShape({ shapes });
     clouds = new Clouds(shared, shape, new CloudLight(shared, shape));
     withSky = backdrop({ SKY: 1 });
   }
@@ -143,9 +143,6 @@ export async function startScene(canvas, { level, titleStyle }) {
   return {
     renderer, stars, clouds, shared, resize, setLevel,
 
-    /** Where the title begins on the first screen, from 0 (top) to 1 (bottom). */
-    get titleTop() { return title?.top; },
-
     /** Whether clouds are in view, which is what takes the most time to draw. */
     get cloudy() { return shared.cloudy.value; },
 
@@ -175,8 +172,8 @@ export async function startScene(canvas, { level, titleStyle }) {
       if (cloudy) {
         if (!shared.cloudy.value) clouds.restart();
         shared.drift.value.set(-time * 0.016, time * 0.007).multiplyScalar(settings.motion.cloudSpeed);
+        shared.titleAt.value.y = title.height + TITLE_RISES * (depth / 0.1) ** 2;
         shared.titleShown.value = 1 - MathUtils.smoothstep(depth, TITLE_END - 0.06, TITLE_END);
-        shape.draw(renderer, shared.drift.value);
         clouds.draw(renderer);
         [shared.clouds.value, shared.cloudsInFront.value] = clouds.picture.textures;
         shared.cloudPixels.value.set(clouds.picture.width, clouds.picture.height);
