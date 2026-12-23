@@ -125,7 +125,7 @@ void main() {
   } else if (ray.y > 0.0) end = min(end, (ROOF - eye.y) / ray.y);
   if (ray.y < 0.0) end = min(end, (FLOOR - eye.y) / ray.y);
 
-  float shows = 1.0, reach = 0.0, seen = 0.0;
+  float shows = 1.0, reach = 0.0, seen = 0.0, solid = 0.0, solidAt = 0.0;
   vec3 color = vec3(0.0);
   float title = ray.z < 0.0 ? (eye.z - titleAt.z) / -ray.z : 1e6;
   front = vec4(0.0, 0.0, 0.0, 1.0);
@@ -174,6 +174,8 @@ void main() {
       float gone = 1.0 - exp(-thick);
       reach += shows * gone * mix(before, t, 0.5);
       seen += shows * gone;
+      // Only real cloud says how far away things are. Otherwise the thin mist close by would set the pace for all that is behind it.
+      if (max(dense, denseBefore) > THIN) { solid += shows * gone; solidAt += shows * gone * mix(before, t, 0.5); }
       shows *= 1.0 - gone;
       lightBefore = here;
     }
@@ -194,5 +196,5 @@ void main() {
   shows = max(shows - 0.01, 0.0) / 0.99;
   if (!passed) front = vec4(color, shows);
   light = vec4(color, shows);
-  distance_ = vec4(seen > 0.0 ? reach : FARTHEST, 0.0, 0.0, 1.0);
+  distance_ = vec4(solid > 0.003 ? solidAt / solid : FARTHEST, 0.0, 0.0, 1.0);
 }
