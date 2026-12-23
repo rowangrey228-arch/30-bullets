@@ -94,6 +94,8 @@ h1 {
 .scroll-hint {
   font-size: 0.8rem;
   font-weight: 700;
+  /* Clouds drift past behind this word, and some of them are almost white. */
+  text-shadow: 0 0 0.3em rgb(22 28 56 / 0.9), 0 0 0.7em rgb(22 28 56 / 0.8), 0 0 1.4em rgb(22 28 56 / 0.7);
   letter-spacing: 0.42em;
   margin-right: -0.42em;
   text-transform: uppercase;
