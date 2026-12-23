@@ -1,17 +1,17 @@
 /* The look of the page. Its three colors and two fonts come from settings.js. */
 
-/* Only the widest, boldest cut of Archivo, to keep the download small. */
+/* Noto Serif Display in its blackest, narrowest cut, drawn 1.3 times as tall. */
 @font-face {
-  font-family: Archivo;
-  font-weight: 800;
-  src: url("/fonts/archivo-latin.woff2") format("woff2");
+  font-family: "Noto Serif Display";
+  font-weight: 900;
+  src: url("/fonts/noto-serif-display-latin.woff2") format("woff2");
   font-display: swap;
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215;
 }
 @font-face {
-  font-family: Archivo;
-  font-weight: 800;
-  src: url("/fonts/archivo-latin-ext.woff2") format("woff2");
+  font-family: "Noto Serif Display";
+  font-weight: 900;
+  src: url("/fonts/noto-serif-display-latin-ext.woff2") format("woff2");
   font-display: swap;
   unicode-range: U+0100-02BA, U+1E00-1E9F, U+1EF2-1EFF, U+20A0-20AB, U+20AD-20C0, U+2113;
 }
@@ -33,9 +33,10 @@
 *, ::before, ::after { box-sizing: border-box; }
 
 :root {
-  --faint: color-mix(in srgb, var(--text) 72%, var(--background));
-  --line: color-mix(in srgb, var(--accent) 34%, transparent);
-  --glass: color-mix(in srgb, var(--background) 74%, transparent);
+  --faint: color-mix(in srgb, var(--text) 74%, var(--background));
+  --line: color-mix(in srgb, var(--accent) 30%, transparent);
+  --bright: color-mix(in srgb, var(--accent) 45%, white);
+  --glass: color-mix(in srgb, var(--background) 70%, transparent);
   color-scheme: dark;
   accent-color: var(--accent);
 }
@@ -46,15 +47,16 @@ body {
   color: var(--text);
   font: 1.0625rem/1.6 var(--body-font), system-ui, sans-serif;
   -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
 }
 h1, h2, p, ul { margin: 0; padding: 0; }
-h1, h2 { font-family: var(--headline-font), system-ui, sans-serif; font-weight: 800; text-wrap: balance; }
+h1, h2 { font-family: var(--headline-font), Georgia, serif; font-weight: 900; text-wrap: balance; }
 button, textarea { font: inherit; color: inherit; }
-a { color: var(--accent); }
+a { color: var(--accent); text-underline-offset: 0.2em; }
 ::selection { background: var(--accent); color: var(--background); }
 [hidden] { display: none !important; }
 .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+:focus-visible { outline: 2px solid var(--bright); outline-offset: 4px; }
 
 #scene {
   position: fixed;
@@ -62,7 +64,7 @@ a { color: var(--accent); }
   width: 100%;
   height: 100%;
   opacity: 0;
-  transition: opacity 1.6s ease;
+  transition: opacity 1.4s ease;
 }
 #scene.ready { opacity: 1; }
 
@@ -70,126 +72,255 @@ a { color: var(--accent); }
 
 .title-card { text-align: center; }
 h1 {
-  font-size: min(11.2vw, 30vh);
-  line-height: 0.92;
-  letter-spacing: -0.03em;
   text-transform: uppercase;
+  line-height: 1;
   color: transparent;
-  background: linear-gradient(180deg, #fff 8%, var(--text) 42%, var(--accent) 88%) text;
-  filter: drop-shadow(0 0.02em 0.12em rgb(255 176 110 / 0.35));
+  background: linear-gradient(180deg, var(--bright), white 45%, var(--accent)) text;
 }
-@media (max-aspect-ratio: 1) { h1 { font-size: 15.4vw; } }
-.tagline { text-shadow: 0 0 1em rgb(20 30 55 / 0.7); font-size: clamp(1.05rem, 1.7vw, 1.5rem); font-weight: 500; }
-.scroll-hint { font-size: 0.8rem; font-weight: 600; letter-spacing: 0.32em; text-transform: uppercase; }
+.tagline {
+  font-size: clamp(0.8rem, 1.05vw + 0.35rem, 1.15rem);
+  font-weight: 600;
+  letter-spacing: 0.3em;
+  margin-right: -0.3em;
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+.scroll-hint {
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.42em;
+  margin-right: -0.42em;
+  text-transform: uppercase;
+}
 
 /* ── The journey: a fixed stage as big as the screen ────────────────────── */
 
 [data-mode="journey"], [data-mode="journey"] body { height: 100%; overflow: hidden; overscroll-behavior: none; touch-action: pinch-zoom; }
+/* The evening sky, until the real one is ready. */
+[data-mode="journey"] body { background: linear-gradient(#1b2944, #2b3f66 28%, #56658a 44%, #e3a083 56%, #ffdcb0 61%, #9a90a8 64%, #5b6796) fixed; }
 [data-mode="journey"] main { position: fixed; inset: 0; overflow: clip; }
 [data-mode="journey"] .title-card {
   --gone: 0;
   position: absolute;
   inset: 0;
-  display: grid;
-  align-content: start;
-  justify-items: center;
-  gap: 1rem;
-  padding: 12vh 4vw 0;
   opacity: calc(1 - var(--gone));
-  transform: translateY(calc(var(--gone) * -22vh)) scale(calc(1 + var(--gone) * 0.35));
   pointer-events: none;
 }
+/* The real title is part of the scene. This one is for screen readers and search engines. */
+[data-mode="journey"] h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+[data-mode="journey"] .tagline {
+  position: absolute;
+  inset: auto 6vw calc((1 - var(--title-top, 0.8)) * 100% + 3.4vh);
+  transform: translateY(calc(var(--gone) * -12vh));
+  transition: opacity 1.4s ease;
+}
+[data-mode="journey"] .title-card:not(.in-3d) :is(.tagline, .scroll-hint) { opacity: 0; }
 [data-mode="journey"] .scroll-hint {
   position: absolute;
-  bottom: 4vh;
-  padding: 0.6em 1.4em 0.6em 1.72em;
-  border: 1px solid var(--line);
-  border-radius: 9in;
-  background: var(--glass);
+  inset: auto 0 0;
+  display: grid;
+  justify-items: center;
+  gap: 1rem;
+  padding: 12vh 0 max(3.4vh, env(safe-area-inset-bottom));
+  background: radial-gradient(60vmin 14vh at 50% 78%, rgb(22 28 56 / 0.86), rgb(22 28 56 / 0.5) 45%, transparent);
+  transition: opacity 1.4s ease;
 }
+/* A line with a light running down it, towards the clouds. */
+[data-mode="journey"] .scroll-hint::after {
+  content: "";
+  width: 1px;
+  height: clamp(24px, 6vh, 56px);
+  background: linear-gradient(transparent 0 35%, var(--bright) 50%, transparent 65%) 0 0 / 100% 300%, rgb(255 255 255 / 0.28);
+  animation: fall 2.4s cubic-bezier(0.6, 0, 0.3, 1) infinite;
+}
+@keyframes fall { from { background-position: 0 100%, 0 0; } to { background-position: 0 0, 0 0; } }
+
 [data-mode="journey"] .tool {
   --here: 0;
   position: absolute;
-  inset: 0;
-  display: grid;
-  align-content: center;
-  padding: 3vh max(5vw, 1rem);
+  inset: var(--top, 0) 0 auto;
+  height: var(--screen, 100%);
+  container: tool / size;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: clamp(8px, 3vh, 32px) clamp(10px, 5vw, 6rem);
   opacity: var(--here);
-  transform: scale(calc(0.9 + 0.1 * var(--here)));
+  transform: scale(calc(0.92 + 0.08 * var(--here)));
 }
-[data-mode="journey"] .away { pointer-events: none; }
-[data-mode="journey"] .title-card.away { visibility: hidden; }
+[data-mode="journey"] .away { visibility: hidden; }
+/* Hidden, but still in reach of the Tab key, which flies the camera there. */
+[data-mode="journey"] .tool.away { visibility: visible; pointer-events: none; }
 
 /* ── The tool ───────────────────────────────────────────────────────────── */
 
 .panel {
-  width: min(100%, 40rem);
-  max-height: calc(100vh - 6vh);
-  max-height: calc(100dvh - 6vh);
-  padding: clamp(1.25rem, 3vw, 2.5rem);
-  border: 1px solid var(--line);
-  border-radius: 1.5rem;
-  background: var(--glass);
-  -webkit-backdrop-filter: blur(24px) saturate(1.3);
-  backdrop-filter: blur(24px) saturate(1.3);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12), 0 2rem 6rem rgb(0 0 0 / 0.5);
+  position: relative;
+  width: min(100%, 41rem);
+  padding: clamp(1.25rem, 2.6vw, 2.6rem);
+  border-radius: 1.6rem;
+  background:
+    radial-gradient(120% 90% at 100% 0%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 60%),
+    linear-gradient(200deg, rgb(255 255 255 / 0.07), transparent 40%),
+    var(--glass);
+  -webkit-backdrop-filter: blur(26px) saturate(1.5);
+  backdrop-filter: blur(26px) saturate(1.5);
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.07),
+    inset -1px 1px 0 color-mix(in srgb, var(--bright) 55%, transparent),
+    inset -14px 14px 40px -28px var(--accent),
+    0 2.5rem 6rem rgb(0 0 0 / 0.55);
 }
-.panel h2 { font-size: clamp(1.6rem, 3.4vw, 2.5rem); line-height: 1.08; letter-spacing: -0.02em; }
-.intro { margin: 0.8rem 0 1.4rem; color: var(--faint); }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .panel { background: color-mix(in srgb, var(--background) 93%, white); }
+}
+[data-mode="journey"] .panel {
+  flex: 0 1 auto;
+  max-height: 100%;
+  margin-block: auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y pinch-zoom;
+}
+.panel h2 {
+  font-size: clamp(2.1rem, 1.3rem + 3.2vw, 3.9rem);
+  line-height: 1.04;
+  /* Room for the tails of letters such as g, which would lose their color. */
+  padding-bottom: 0.2em;
+  margin-bottom: -0.2em;
+  color: transparent;
+  background: linear-gradient(170deg, white, var(--text) 45%, color-mix(in srgb, var(--accent) 80%, white)) text;
+}
+.intro { margin: 0.9rem 0 1.5rem; color: var(--faint); font-size: 1.1rem; }
+
 textarea {
   display: block;
   width: 100%;
-  min-height: 8rem;
-  padding: 1rem 1.1rem;
+  min-height: 9.5rem;
+  padding: 1.05rem 1.2rem;
   resize: none;
-  border: 1px solid var(--line);
-  border-radius: 1rem;
-  background: rgb(0 0 0 / 0.35);
+  border: 0;
+  border-radius: 1.05rem;
+  background: rgb(0 0 0 / 0.42);
+  box-shadow: inset 0 2px 10px rgb(0 0 0 / 0.6), inset 0 0 0 1px rgb(255 255 255 / 0.10), 0 1px 0 rgb(255 255 255 / 0.10);
   touch-action: pan-y pinch-zoom;
+  transition: box-shadow 0.25s;
 }
-textarea::placeholder { color: var(--faint); opacity: 0.8; }
-textarea:focus-visible { outline-offset: 0; }
-.actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1.1rem; }
+textarea::placeholder { color: var(--faint); opacity: 1; }
+textarea:hover { box-shadow: inset 0 2px 10px rgb(0 0 0 / 0.6), inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent), 0 1px 0 rgb(255 255 255 / 0.10); }
+textarea:focus-visible {
+  outline: 0;
+  box-shadow: inset 0 2px 10px rgb(0 0 0 / 0.6), inset 0 0 0 2px var(--accent), 0 0 2.2rem color-mix(in srgb, var(--accent) 26%, transparent);
+}
+
+.actions { display: flex; flex-wrap: wrap; gap: 0.8rem; margin-top: 1.2rem; }
 .pick { position: relative; display: inline-flex; }
 .main, .quiet {
+  position: relative;
+  overflow: hidden;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 3rem;
-  padding: 0.6rem 1.6rem;
-  border: 1px solid transparent;
+  min-height: 3.25rem;
+  padding: 0.6rem 1.8rem;
+  border: 0;
   border-radius: 9in;
   font-weight: 700;
+  letter-spacing: 0.01em;
+  text-align: center;
   cursor: pointer;
+  transition: transform 0.18s, box-shadow 0.25s, background-color 0.25s, color 0.25s;
 }
-.main { background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 78%, white), var(--accent)); color: var(--background); }
-.quiet { background: none; border-color: var(--line); color: var(--text); }
-.quiet:hover { border-color: var(--accent); }
-.unseen:focus-visible + .quiet { outline: 2px solid var(--accent); outline-offset: 4px; }
-.chosen { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; }
-.status:not(:empty), .problem:not(:empty) { margin-top: 1rem; }
-.problem { color: var(--accent); }
-.for-owner { display: block; margin-top: 0.6rem; color: var(--text); font-size: 0.95rem; overflow-wrap: anywhere; }
+.main {
+  color: color-mix(in srgb, var(--background) 92%, var(--accent));
+  background: linear-gradient(178deg, color-mix(in srgb, var(--accent) 30%, white), var(--accent) 52%, color-mix(in srgb, var(--accent) 82%, #7a3d10));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.75), inset 0 -2px 3px rgb(90 40 0 / 0.35), 0 0.5rem 1.8rem -0.4rem color-mix(in srgb, var(--accent) 60%, transparent);
+}
+/* A light that sweeps over the metal. */
+.main::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 35%, rgb(255 255 255 / 0.75) 50%, transparent 65%) 130% 0 / 250% 100% no-repeat;
+}
+.quiet {
+  color: var(--text);
+  background-color: rgb(255 255 255 / 0.06);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.16), inset 0 1px 0 rgb(255 255 255 / 0.18);
+}
+@media (hover: hover) {
+  .main:hover { transform: translateY(-2px); box-shadow: inset 0 1px 0 white, inset 0 -2px 3px rgb(90 40 0 / 0.35), 0 0.9rem 2.6rem -0.3rem color-mix(in srgb, var(--accent) 85%, transparent); }
+  .main:hover::after { background-position: -40% 0; transition: background-position 0.7s ease; }
+  .quiet:hover { color: var(--bright); background-color: color-mix(in srgb, var(--accent) 16%, transparent); box-shadow: inset 0 0 0 1px var(--accent), 0 0.5rem 2rem -0.6rem var(--accent); }
+}
+.main:active, .quiet:active { transform: scale(0.97); transition-duration: 0.05s; }
+.main:active { box-shadow: inset 0 3px 8px rgb(90 40 0 / 0.55); }
+.unseen:focus-visible + .quiet { outline: 2px solid var(--bright); outline-offset: 4px; }
 
-#summary { display: flex; flex-direction: column; gap: 1.25rem; }
+.chosen { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.8rem; overflow-wrap: anywhere; }
+.status:not(:empty), .problem:not(:empty) { margin-top: 1.1rem; }
+.problem { color: var(--bright); font-weight: 600; overflow-wrap: anywhere; }
+/* What to fix, on the owner's private preview only. */
+.for-owner { display: block; margin-top: 0.6rem; color: var(--text); font-size: 0.95rem; font-weight: 400; }
+
+/* One panel at a time: the bullets take the place of the box. */
 [data-tool="done"] #ask { display: none; }
-#summary-title { outline: none; margin-bottom: 1.4rem; }
-#bullets { list-style: none; display: grid; gap: 0.95rem; }
-#bullets li { position: relative; padding-left: 1.6rem; overflow-wrap: anywhere; }
-#bullets li::before { content: ""; position: absolute; left: 0.15rem; top: 0.58em; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--accent); }
-#bullets li:nth-child(-n + 5) { font-size: 1.15em; font-weight: 600; }
-.note { margin-top: 1.4rem; color: var(--faint); }
-#summary footer { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 0.75rem; }
+#summary-title { outline: none; margin-bottom: 1.6rem; font-size: clamp(1.9rem, 1.3rem + 2.2vw, 3rem); }
+#bullets { list-style: none; display: grid; gap: 1.05rem; }
+#bullets li { position: relative; padding-left: 1.7rem; overflow-wrap: anywhere; }
+#bullets li::before {
+  content: "";
+  position: absolute;
+  left: 0.1rem;
+  top: 0.55em;
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, white, var(--accent) 60%);
+  box-shadow: 0 0 0.8rem color-mix(in srgb, var(--accent) 70%, transparent);
+}
+#bullets li:nth-child(-n + 5) { font-size: 1.16em; font-weight: 600; line-height: 1.5; }
+.note { margin-top: 1.6rem; color: var(--faint); }
+#summary footer { display: flex; flex-wrap: wrap; align-items: center; gap: 0.7rem 0.8rem; margin-top: 1.8rem; }
+.source { flex: 1 1 100%; }
 .source, .left { color: var(--faint); font-size: 0.95rem; }
-.source { width: 100%; }
-[data-mode="journey"] .list { overflow-y: auto; overscroll-behavior: contain; min-height: 0; touch-action: pan-y pinch-zoom; scrollbar-width: thin; scrollbar-color: var(--accent) transparent; padding-right: 0.75rem; }
+
+@media (max-width: 480px) {
+  .actions { gap: 0.6rem; }
+  .actions > * { flex: 1 1 auto; }
+  .actions .quiet { width: 100%; }
+  .main, .quiet { padding-inline: 1.1rem; }
+}
+
+/* Every scroll bar is a thin gold line, without the arrows of Windows. */
+::-webkit-scrollbar { width: 14px; height: 14px; }
+::-webkit-scrollbar-button, ::-webkit-scrollbar-corner { display: none; background: none; }
+::-webkit-scrollbar-track { margin-block: 0.7rem; background: none; }
+::-webkit-scrollbar-thumb {
+  border: 4px solid transparent;
+  border-radius: 9in;
+  background: color-mix(in srgb, var(--accent) 60%, transparent) padding-box;
+}
+::-webkit-scrollbar-thumb:hover { background-color: var(--accent); }
+/* Chrome and Safari would ignore the lines above if they saw these. */
+@supports not selector(::-webkit-scrollbar) {
+  html, .panel, textarea { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--accent) 60%, transparent) transparent; }
+}
+
+/* A phone held sideways, or one with its keyboard open. */
+@container tool (max-height: 500px) {
+  .panel { padding: 1rem 1.25rem; border-radius: 1.2rem; }
+  #ask h2 { font-size: 1.7rem; }
+  .intro { margin: 0.3rem 0 0.8rem; font-size: 1rem; line-height: 1.4; }
+  textarea { min-height: 4.6rem; padding: 0.7rem 0.9rem; }
+  .actions { margin-top: 0.8rem; }
+  .main, .quiet { min-height: 2.9rem; padding-inline: 1.4rem; }
+}
 
 /* ── Without movement or 3D: a normal page ──────────────────────────────── */
 
 [data-mode="still"] main { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 3rem; justify-items: center; padding: 9vh 1rem 6vh; }
-[data-mode="still"] h1 { font-size: min(10.5vw, 7rem); }
-[data-mode="still"] .tagline { margin-top: 1rem; }
+[data-mode="still"] h1 { font-size: min(17vw, 9rem); }
+[data-mode="still"] .tagline { margin-top: 1.2rem; }
 [data-mode="still"] .scroll-hint { display: none; }
-[data-mode="still"] .panel { max-height: none; }
 [data-mode="still"] .tool { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; }
-html:not([data-mode]) main { visibility: hidden; }

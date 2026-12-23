@@ -51,12 +51,10 @@
         <p class="problem" id="problem" role="alert"></p>
       </form>
 
-      <article class="panel" id="summary" hidden>
-        <div class="list" tabindex="0" role="group" aria-labelledby="summary-title">
-          <h2 id="summary-title" tabindex="-1"></h2>
-          <ul id="bullets" role="list"></ul>
-          <p class="note" id="note" hidden></p>
-        </div>
+      <article class="panel" id="summary" tabindex="0" aria-labelledby="summary-title" hidden>
+        <h2 id="summary-title" tabindex="-1"></h2>
+        <ul id="bullets" role="list"></ul>
+        <p class="note" id="note" hidden></p>
         <footer>
           <button type="button" class="main" id="copy">{{words.copy}}</button>
           <button type="button" class="quiet" id="again">{{words.another}}</button>

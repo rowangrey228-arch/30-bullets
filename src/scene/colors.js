@@ -110,6 +110,17 @@ export const moments = [
   },
 ];
 
+// The metal letters of the title, and the light that falls on them.
+export const title = {
+  titleHead: lightFor('#F0D3AE'),
+  titleFoot: lightFor('#FFF1D6'),
+  titleMetal: lamp('#FFDDAA', 1.25),
+  titleSky: lightFor('#D9BFB4'),
+  titleClouds: lightFor('#FFEFD6'),
+  titleGold: lightFor('#D98A45'),
+  titleShade: lightFor('#4A3440'),
+};
+
 export const galaxy = {
   oldStars: lamp('#FFCE93', 1),
   youngStars: lamp('#A9C1F5', 0.55),

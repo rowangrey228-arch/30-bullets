@@ -11,9 +11,9 @@ export class Clouds {
   constructor(shared, shapes, level) {
     this.level = level;
     this.frame = 0;
-    this.fresh = target(2);
-    this.earlier = target();
-    this.result = target();
+    this.fresh = target(3);
+    this.earlier = target(2);
+    this.result = target(2);
     this.uniforms = {
       ...shared,
       shapes: { value: shapes },
@@ -33,14 +33,16 @@ export class Clouds {
       shader: smoothShader,
       uniforms: {
         fresh: { value: this.fresh.textures[0] },
-        distances: { value: this.fresh.textures[1] },
+        freshFront: { value: this.fresh.textures[1] },
+        distances: { value: this.fresh.textures[2] },
         earlier: { value: null },
+        earlierFront: { value: null },
         pixels: this.uniforms.pixels,
         nudge: this.uniforms.nudge,
         lens: shared.lens,
         look: shared.look,
         eye: shared.eye,
-        lookBefore: { value: new Matrix3() },
+        backBefore: { value: new Matrix3() },
         eyeBefore: { value: new Vector3() },
         keep: { value: 0 },
       },
@@ -66,17 +68,17 @@ export class Clouds {
 
   draw(renderer) {
     const { nudge, turn, look, eye } = this.uniforms;
-    const { earlier, keep, lookBefore, eyeBefore } = this.smooth.uniforms;
+    const { earlier, earlierFront, keep, backBefore, eyeBefore } = this.smooth.uniforms;
     nudge.value.set(spread(this.frame % 16, 2) - 0.5, spread(this.frame % 16, 3) - 0.5);
     turn.value = this.frame % 64;
     this.march.draw(renderer, this.fresh);
 
     [this.earlier, this.result] = [this.result, this.earlier];
-    earlier.value = this.earlier.texture;
+    [earlier.value, earlierFront.value] = this.earlier.textures;
     // The first frames count equally. After that, new ones blend in slowly.
     keep.value = Math.min(1 - 1 / (this.frame + 1), 0.92);
     this.smooth.draw(renderer, this.result);
-    lookBefore.value.copy(look.value);
+    backBefore.value.copy(look.value).invert();
     eyeBefore.value.copy(eye.value);
     this.frame += 1;
   }

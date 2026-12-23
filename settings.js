@@ -147,8 +147,8 @@ export default {
   // These two fonts come with the site. To use others, pick them at
   // fonts.google.com and write their names here exactly as Google does.
   fonts: {
-    headline: 'Archivo',      // The big headline font.
-    body: 'Hanken Grotesk',   // Everything else.
+    headline: 'Noto Serif Display',   // The title in the sky and the headlines.
+    body: 'Hanken Grotesk',           // Everything else.
   },
 
 
@@ -157,6 +157,10 @@ export default {
   motion: {
     // How long the opening journey is, in screens of scrolling. 2 to 3 is best.
     introLength: 2.6,
+
+    // Which way the scroll wheel flies. true means scrolling down dives into
+    // the clouds. false turns it round: scrolling up dives in.
+    scrollDownDivesIn: true,
 
     // How fast the clouds drift. 1 is normal, 0.5 is half speed, 2 is double.
     cloudSpeed: 1,

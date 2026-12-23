@@ -87,7 +87,7 @@ export function startTool() {
         if (error.pasteInstead) {
           choosePdf(null);
           showProblem(error.message, error.forOwner);
-          box.focus();
+          box.focus({ preventScroll: true });
           box.select();
         }
       }
@@ -159,13 +159,18 @@ function setState(state) {
 
 function showStage(stage) {
   find('status').textContent = stage ? words[stage] : '';
+  if (stage) find('status').scrollIntoView({ block: 'nearest' });
 }
 
 function showProblem(message, forOwner) {
-  find('problem').textContent = message;
-  if (!forOwner) return;
-  const note = document.createElement('span');
-  note.className = 'for-owner';
-  note.textContent = forOwner;
-  find('problem').append(note);
+  const problem = find('problem');
+  problem.textContent = message;
+  if (forOwner) {
+    const note = document.createElement('span');
+    note.className = 'for-owner';
+    note.textContent = forOwner;
+    problem.append(note);
+  }
+  // On a small screen the panel scrolls, and the message could be out of sight.
+  if (message) problem.scrollIntoView({ block: 'nearest' });
 }

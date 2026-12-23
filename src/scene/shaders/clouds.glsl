@@ -7,7 +7,8 @@ precision highp sampler3D;
 
 in vec2 uv;
 layout(location = 0) out vec4 light;    // color of the clouds, and how much of what is behind them shows
-layout(location = 1) out vec4 distance_; // how far away they are
+layout(location = 1) out vec4 front;    // the same, but only what floats in front of the title
+layout(location = 2) out vec4 distance_; // how far away they are
 
 #include sky
 
@@ -22,12 +23,14 @@ uniform vec3 lamp;           // where the light comes from, a little higher than
 uniform vec3 sunlight;
 uniform vec3 shadeHigh;
 uniform vec3 shadeLow;
+uniform vec3 titleAt;       // where the title stands
+uniform vec4 towers[3];     // tall clouds: x, z, height and width
 uniform float thickness;
 uniform float hazeReach;
 uniform vec3 haze;
 uniform float veil;         // how much blue haze lies in the gaps
 
-const float ROOF = 2.5;     // nothing is higher than this
+const float ROOF = 4.6;     // nothing is higher than this
 const float MAP_SIZE = 30.0;
 const float TILE = 4.2;
 const float FARTHEST = 70.0;
@@ -38,6 +41,10 @@ float depthAt(vec3 p, float blur, bool fine) {
   vec2 at = p.xz + drift;
   vec4 m = textureLod(map, at / MAP_SIZE, blur);
   float roof = mix(-0.6, 0.55 + m.r * 1.5, smoothstep(0.34, 0.56, m.g));
+  for (int i = 0; i < 3; i++) {
+    vec2 off = (p.xz - towers[i].xy) / towers[i].w;
+    roof = max(roof, towers[i].z * (1.0 - dot(off, off) * (0.55 + 0.9 * m.r)));
+  }
   float layer = min(roof - p.y, p.y + 0.15);
   // Below the layer hang loose clouds, fewer and fewer on the way down.
   float under = textureLod(map, (at.yx + p.y * vec2(0.9, -0.5)) / 9.0, blur + 1.0).r;
@@ -83,6 +90,13 @@ float grain(vec2 at) {
   return fract(52.9829189 * fract(dot(at + 5.588238 * turn, vec2(0.06711056, 0.00583715))));
 }
 
+// Air in front of the clouds: bluish close by, the color of the horizon far away.
+vec3 throughAir(vec3 color, float hidden, float reach, vec3 ray) {
+  float faded = 1.0 - exp(-pow(reach * hazeReach, 1.4));
+  vec3 far = sunset(normalize(vec3(ray.x, max(ray.y, 0.012), ray.z)));
+  return mix(color, mix(haze, far, smoothstep(0.0, 0.7, faded)) * hidden, faded);
+}
+
 void main() {
   vec2 screen = ((gl_FragCoord.xy + nudge) / pixels) * 2.0 - 1.0;
   vec3 ray = normalize(look * vec3(screen * lens, 1.0));
@@ -96,6 +110,9 @@ void main() {
 
   float shows = 1.0, reach = 0.0, seen = 0.0;
   vec3 color = vec3(0.0);
+  float title = ray.z < 0.0 ? (eye.z - titleAt.z) / -ray.z : 1e6;
+  front = vec4(0.0, 0.0, 0.0, 1.0);
+  bool passed = false;
   if (end > t) {
     float random = grain(gl_FragCoord.xy);
     float before = t;
@@ -105,6 +122,10 @@ void main() {
     bright = min(bright, 2.4);
     bool inside = false;
     for (int i = 0; i < STEPS && t < end && shows > 0.015; i++) {
+      if (!passed && t > title) {
+        passed = true;
+        front = vec4(throughAir(color, 1.0 - shows, reach / max(seen, 0.001), ray), shows);
+      }
       vec3 p = eye + ray * t;
       float blur = max(0.0, log2(t * 2.0 * lens.y / pixels.y * float(textureSize(shapes, 0).x) / TILE));
       float depth = depthAt(p, blur, true);
@@ -147,11 +168,9 @@ void main() {
     }
     if (seen > 0.0) {
       reach /= seen;
-      float faded = 1.0 - exp(-pow(reach * hazeReach, 1.4));
-      vec3 far = sunset(normalize(vec3(ray.x, max(ray.y, 0.012), ray.z)));
-      far = mix(haze, far, smoothstep(0.0, 0.7, faded));
-      color = mix(color, far * (1.0 - shows), faded);
+      color = throughAir(color, 1.0 - shows, reach, ray);
     }
+    if (!passed && t < title) front = vec4(color, shows);
   }
   light = vec4(color, shows);
   distance_ = vec4(seen > 0.0 ? reach : FARTHEST, 0.0, 0.0, 1.0);

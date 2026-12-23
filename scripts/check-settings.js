@@ -15,6 +15,8 @@ const number = (from, to, whole = false) => (value) => (
   typeof value === 'number' && value >= from && value <= to && (!whole || Number.isInteger(value))
 ) || `needs a ${whole ? 'whole ' : ''}number from ${from} to ${to}, without quote marks`;
 
+const yesOrNo = (value) => typeof value === 'boolean' || 'needs to be true or false, without quote marks';
+
 const RULES = {
   siteName: text,
   tagline: text,
@@ -32,6 +34,7 @@ const RULES = {
   'fonts.headline': font,
   'fonts.body': font,
   'motion.introLength': number(1, 6),
+  'motion.scrollDownDivesIn': yesOrNo,
   'motion.cloudSpeed': number(0, 5),
   'motion.stars': number(500, 200000, true),
   'motion.starPush': number(0, 5),

@@ -19,20 +19,24 @@ export async function startJourney(giveUp) {
   const stop = () => {
     zoom.stop();
     scene = null;
-    title.classList.remove('away');
+    title.classList.remove('away', 'in-3d');
     tool.classList.remove('away');
     giveUp();
   };
   try {
     const { startScene } = await import('./scene/index.js');
+    const titleStyle = await styleOf(title.querySelector('h1'));
     scene = await startScene(canvas, {
       noise: 128, galaxy: 2048, cloudPixels: 170000, cloudSteps: 72, sunSteps: 5, pixelRatio: 2, stars: 40000,
-    });
+    }, titleStyle);
   } catch (error) {
     console.warn('The 3D background could not start.', error);
     return stop();
   }
   canvas.addEventListener('webglcontextlost', stop);
+  title.style.setProperty('--title-top', scene.titleTop);
+  title.classList.add('in-3d');
+  fitToKeyboard(tool);
 
   const cursor = { x: 9, y: 9 };
   let push = 0;
@@ -65,6 +69,7 @@ export async function startJourney(giveUp) {
     if (resized) {
       resized = false;
       scene.resize();
+      title.style.setProperty('--title-top', scene.titleTop);
     }
     const depth = zoom.step(seconds);
     const eager = 1 - Math.exp(-seconds * 3);
@@ -90,4 +95,27 @@ export async function startJourney(giveUp) {
     }
     tool.classList.toggle('away', away);
   }
+}
+
+/** What the 3D title needs to know about the title of the page, once its font has arrived. */
+async function styleOf(heading) {
+  const { fontFamily, fontWeight } = getComputedStyle(heading);
+  const text = heading.textContent.toUpperCase();
+  const font = `${fontWeight} SIZE ${fontFamily}`;
+  await document.fonts.load(font.replace('SIZE', '100px'), text);
+  return { text, font };
+}
+
+/** On a phone, the keyboard covers half the screen. The tool moves into the half that is left. */
+function fitToKeyboard(tool) {
+  const view = window.visualViewport;
+  if (!view) return;
+  const fit = () => {
+    // Whoever has zoomed in with two fingers wants to look closer, not a smaller tool.
+    const open = view.scale < 1.05 && view.height < window.innerHeight - 80;
+    tool.style.setProperty('--screen', open ? `${view.height}px` : '100%');
+    tool.style.setProperty('--top', open ? `${view.offsetTop}px` : '0px');
+  };
+  view.addEventListener('resize', fit);
+  view.addEventListener('scroll', fit);
 }

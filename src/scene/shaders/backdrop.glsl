@@ -6,13 +6,15 @@ out vec4 color;
 
 #include sky
 #include space
-
 uniform vec2 lens;
 uniform mat3 look;
 uniform sampler2D clouds;
+uniform sampler2D cloudsInFront;   // only those between the camera and the title
 uniform vec2 cloudPixels;
 uniform float open;        // 0 while the sky hides the stars, 1 when nothing does
 uniform mat3 lookSpace;
+
+#include title
 
 // Scales the small cloud picture up with soft curves instead of straight lines.
 vec4 soften(sampler2D picture, vec2 at, vec2 size) {
@@ -47,6 +49,12 @@ void main() {
 #ifdef SKY
   vec4 cloud = soften(clouds, uv, cloudPixels);
   light = light * cloud.a + cloud.rgb;
+  if (titleShown > 0.0) {
+    // Take the nearer clouds off, set the letters behind them, and put them back.
+    vec4 near = soften(cloudsInFront, uv, cloudPixels);
+    vec3 behind = max(light - near.rgb, 0.0) / max(near.a, 0.02);
+    light = mix(light, withTitle(behind, uv * 2.0 - 1.0) * near.a + near.rgb, smoothstep(0.02, 0.06, near.a));
+  }
 #endif
 
   vec3 shown = 1.0 - exp(-light);

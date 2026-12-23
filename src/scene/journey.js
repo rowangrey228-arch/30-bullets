@@ -7,15 +7,19 @@ const { clamp, lerp, smoothstep } = MathUtils;
 
 const START = 2.75;   // height above the bottom of the cloud layer
 const END = -6;
+const DOWN = -0.64;   // the camera first looks straight ahead, and then down along its way
+const RAISED = 0.15;  // its lens starts raised, which shows more sky and keeps upright things upright
 export const SLOPE = 0.55;   // how far the camera glides forward while it sinks
 export const WAY_DOWN = new Vector3(0, -1.5, 0.6);   // x, z and width of the opening in the clouds
 
 export function journeyAt(at) {
   const sunk = ease(clamp(at / 0.86, 0, 1));
   const height = lerp(START, END, sunk);
+  const tipped = smoothstep(-height, -2.75, 0.1);
   return {
     eye: new Vector3(WAY_DOWN.x, height, WAY_DOWN.y + height * SLOPE),
-    pitch: -0.64 * smoothstep(-height, -2.7, 0.1),
+    pitch: DOWN * tipped,
+    raised: RAISED * (1 - tipped),
     colors: colorsAt(at),
   };
 }

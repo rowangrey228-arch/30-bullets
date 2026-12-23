@@ -9,7 +9,7 @@ const SCREEN = 620;        // one "screen" of scrolling in settings.js, in pixel
 const PAUSE = 220;         // milliseconds without movement that end one push
 const STIFFNESS = 5;       // how eagerly the camera follows
 const FASTEST = 0.85;      // most of the journey it may cover in a second
-const { introLength, scrollDownDivesIn = true } = settings.motion;
+const { introLength, scrollDownDivesIn } = settings.motion;
 const DIRECTION = scrollDownDivesIn ? 1 : -1;
 
 const KEYS = {
