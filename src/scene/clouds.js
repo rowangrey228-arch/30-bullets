@@ -41,8 +41,9 @@ export class Clouds {
       finest: { value: new Vector2() },
       turn: { value: 0 },
       grains: { value: grainPicture() },
-      mist: { value: this.mist.texture },
       steps: { value: 1 },
+      mist: { value: this.mist.texture },
+      rising: { value: false },
     };
     this.march = new ScreenPass({ shader: withParts(cloudShader), uniforms: this.uniforms });
     this.breathe = new ScreenPass({ shader: withParts(mistShader), uniforms: this.uniforms });
@@ -80,12 +81,13 @@ export class Clouds {
     this.many.multiplyScalar(whole).round();
     this.mist.setSize(Math.ceil(this.many.x / EVEN), Math.ceil(this.many.y / EVEN));
     this.breathe.draw(renderer, this.mist);
+    this.light.draw(renderer, inView);
     if (!inView) return;
 
     this.few.set(width, height).multiplyScalar(Math.min(whole, Math.sqrt(this.rays / (width * height)))).round();
     this.fresh.setSize(this.few.x, this.few.y);
 
-    const { nudge, turn, finest, eye, look, lens, drift } = this.uniforms;
+    const { nudge, turn, finest, eye, look, lens, drift, rising } = this.uniforms;
     const { moved, backBefore, flying } = this.movement;
     this.frame = (this.frame + 1) % 65536;
     const [across, down, begin] = NEXT.map((step) => (this.frame * step) % 1);
@@ -93,12 +95,12 @@ export class Clouds {
     turn.value = begin;
     finest.value.set((FINE * 2 * lens.value.y) / this.many.y, 0);
     moved.value.copy(eye.value).sub(this.eyeBefore);
+    rising.value = moved.value.y > 0;
     // Falls slowly, so that the last trails are gone before the picture trusts its memory again.
     flying.value = Math.max(MathUtils.smoothstep(moved.value.length(), 0.002, 0.02), flying.value - 1 / 16);
     moved.value.x += drift.value.x - this.driftBefore.x;
     moved.value.z += drift.value.y - this.driftBefore.y;
 
-    this.light.draw(renderer);
     this.march.draw(renderer, this.fresh);
     this.all.draw(renderer, this.few, this.many);
     if (this.shared.titleShown.value > 0) this.front.draw(renderer, this.few, this.many);

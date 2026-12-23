@@ -29,7 +29,7 @@ import titleShader from './shaders/title.glsl?raw';
 import toneShader from './shaders/tone.glsl?raw';
 
 const GALAXY_AWAY = 10;
-const CLOUDS_END = 0.38;      // deeper than this the mist around the camera hides all clouds,
+const CLOUDS_END = 0.40;      // deeper than this no clouds are drawn, because the mist around the camera hides them,
 const MIST_END = 0.70;        // and deeper than this the mist is gone too
 const TITLE_END = 0.24;       // deeper than this the sign is out of view
 const TITLE_RISES = 1;        // how far it has glided up at depth 0.1. After that it goes faster and faster

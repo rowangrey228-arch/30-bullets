@@ -23,6 +23,7 @@ uniform sampler2D grains;   // an even grain without any order, see grain.js
 uniform float turn;         // from 0 to 1, new in every frame, so the grain differs every frame
 uniform int steps;          // how many steps a ray may take
 uniform sampler2D mist;     // the mist around the camera, see mist.glsl
+uniform bool rising;        // whether the camera flies up
 uniform vec3 titleAt;       // where the title stands
 uniform vec3 haze;
 uniform sampler3D lit;      // the light in the clouds, see cloud-light.glsl
@@ -101,8 +102,9 @@ void main() {
   vec2 at = (gl_FragCoord.xy + nudge) / pixels;
   vec3 ray = normalize(look * vec3((at * 2.0 - 1.0) * lens, 1.0));
 
-  // Firm clouds only begin behind the mist, and only where something shows through it.
-  float start = 0.5 * CLOSE * arriving(), end = textureLod(mist, at, 0.0).a > 0.0 ? FARTHEST : 0.0;
+  // Nothing firm is closer than half of CLOSE. And where the mist hides everything, there's nothing to look for,
+  // except on the way up: there the clouds behind it come into view next, and then they have to be calm already.
+  float start = 0.5 * CLOSE * arriving(), end = rising || textureLod(mist, at, 0.0).a > 0.0 ? FARTHEST : 0.0;
   if (eye.y > ROOF) {
     if (ray.y >= 0.0) end = 0.0;
     else start = max(start, (ROOF - eye.y) / ray.y);

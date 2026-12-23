@@ -13,10 +13,11 @@ import shapeShader from './shaders/cloud-shape.glsl?raw';
 import skyShader from './shaders/sky.glsl?raw';
 
 const CELLS = { x: 96, y: 48, z: 96 };
-const AT_ONCE = 8;         // slices worked out together at the start
+const AT_ONCE = 8;         // slices worked out together at the start: one part of the work
 const PER_FRAME = 2;       // and in every frame after that
 const ROUNDS = 4;          // how often the clouds pass the light on to each other at the start
-const STALE = 0.12;        // once the clouds have drifted this far unseen, everything is worked out anew
+const STALE = 0.12;        // once the clouds have drifted this far unseen, everything is worked out anew:
+const AHEAD = 2;           // so many parts in every frame while the mist still hides the clouds, or else all at once
 const FARTHEST = 70;       // as far as clouds are drawn
 const DEEPEST = 0.75;      // deeper down no cloud is left
 const MARGIN = 0.7;        // the light is also looked up a little beside what is in view
@@ -55,6 +56,7 @@ export class CloudLight {
     });
     this.store = new ScreenPass({ shader: storeShader, uniforms: { desk: { value: this.desk.texture }, row: { value: 0 } } });
     this.next = 0;
+    this.done = 0;           // how many parts of the work from the start are done
     this.width = 0;
     this.workedOutAt = new Vector2();
   }
@@ -66,28 +68,29 @@ export class CloudLight {
     await Promise.all([this.work.prepare(renderer), this.store.prepare(renderer)]);
   }
 
-  /** Before the clouds are drawn, in every frame in which they are in view. */
-  draw(renderer) {
+  /**
+   * Before the clouds are drawn, and also while the mist still hides them. Then there is time to work
+   * ahead in many small parts, so that the picture never stops when the clouds come back into view.
+   */
+  draw(renderer, inView = true) {
     const { lens, drift } = this.shared;
-    const moved = this.workedOutAt.distanceTo(drift.value);
-    this.workedOutAt.copy(drift.value);
-    if (lens.value.x !== this.width || moved > STALE) {
+    if (lens.value.x !== this.width || this.workedOutAt.distanceTo(drift.value) > STALE) {
       this.width = lens.value.x;
       this.uniforms.block.value.copy(blockFor(lens.value));
-      this.fill(renderer);
+      this.done = 0;
+    }
+    this.workedOutAt.copy(drift.value);
+    const round = CELLS.z / AT_ONCE;
+    const parts = round * (1 + ROUNDS);
+    if (this.done === parts) {
+      this.workOut(renderer, REFRESH, this.next, PER_FRAME);
+      this.next = (this.next + PER_FRAME) % CELLS.z;
       return;
     }
-    this.workOut(renderer, REFRESH, this.next, PER_FRAME);
-    this.next = (this.next + PER_FRAME) % CELLS.z;
-  }
-
-  fill(renderer) {
-    for (let round = 0; round <= ROUNDS; round += 1) {
-      for (let slice = 0; slice < CELLS.z; slice += AT_ONCE) {
-        this.workOut(renderer, round === 0 ? FIRST_GUESS : PASS_ON, slice, AT_ONCE);
-      }
+    const until = inView ? parts : Math.min(this.done + AHEAD, parts);
+    for (; this.done < until; this.done += 1) {
+      this.workOut(renderer, this.done < round ? FIRST_GUESS : PASS_ON, (this.done % round) * AT_ONCE, AT_ONCE);
     }
-    this.next = 0;
   }
 
   workOut(renderer, task, first, count) {
