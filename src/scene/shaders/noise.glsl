@@ -32,6 +32,24 @@ float hills(vec3 p, int cells) {
   return value * 1.6;
 }
 
+// The same heads, but soft where they meet, like cushions.
+float cushions(vec3 p, int cells) {
+  p *= float(cells);
+  ivec3 i = ivec3(floor(p));
+  vec3 f = fract(p);
+  float sum = 0.0;
+  for (int z = -1; z <= 1; z++)
+  for (int y = -1; y <= 1; y++)
+  for (int x = -1; x <= 1; x++) {
+    ivec3 near = ivec3(x, y, z);
+    vec3 head = random3(wrap(i + near, cells) + cells * 131);
+    vec3 away = vec3(near) + head - f;
+    float size = 0.5 + 0.5 * fract(head.x * 7.3 + head.y * 3.1);
+    sum += exp2(12.0 * (size - dot(away, away) / size));
+  }
+  return log2(sum) / 12.0;
+}
+
 // Round heads of very different sizes pressed together, like cauliflower. 0 to 1.
 float heads(vec3 p, int cells) {
   p *= float(cells);
