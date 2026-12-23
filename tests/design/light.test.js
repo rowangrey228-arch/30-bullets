@@ -36,7 +36,7 @@ for (const [screen, wide] of [['a laptop', 1.6], ['a phone', 390 / 844], ['a ver
 }
 
 test('both shaders agree about the block', () => {
-  const parts = [/vec3 inBlock\(vec3 p\) \{[^}]+\}/, /const float THICKNESS = [\d.]+;/, /const float SOFT = [\d.]+;/, /const float NEARNESS = [\d.]+;/];
+  const parts = [/vec3 inBlock\(vec3 p\) \{[^}]+\}/, /const float SOFT = [\d.]+;/, /const float NEARNESS = [\d.]+;/];
   for (const part of parts) {
     const [there] = part.exec(shader('cloud-light'));
     const [here] = part.exec(shader('clouds'));

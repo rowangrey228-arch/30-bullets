@@ -23,21 +23,24 @@ uniform int steps;          // how many steps a ray may take
 uniform vec3 sunlight;
 uniform vec3 shadeHigh;
 uniform vec3 shadeLow;
-uniform vec3 titleAt;       // where the title stands
+uniform vec3 titleAt;       // where the title stands,
+uniform vec2 titleSize;     // how large it is, counted in letters,
+uniform float titleLetter;  // how high a letter is,
+uniform vec3 titleGlow;     // and the light that the letters give off
 uniform vec3 haze;
 uniform float veil;         // how much blue haze lies in the gaps
 uniform sampler3D lit;      // the light in the clouds, see cloud-light.glsl
 uniform vec4 block;
 
-const float THICKNESS = 9.0;
-const float SOFT = 0.28;    // these two are the same as in cloud-light.glsl
+const float THICKNESS = 26.0;  // how quickly a cloud hides what is behind it, for each unit of the way
+const float SOFT = 2.5;        // the same for soft light, and how the block of light is spread: both as in cloud-light.glsl
 const float NEARNESS = 3.0;
-const float CRISP = 3.2;    // how much of the thickness stops light that comes straight from the sun
-const float LONG = 10.0;     // how dark the long shadows are
-const float DIRECT = 2.0;   // how much light comes straight from the sun,
-const float GLOW = 0.10;    // how much shines through thin parts,
-const float PASSED = 0.06;  // how much the clouds pass on to each other,
-const float SKYLIGHT = 0.65; // and how much of the sky's light they catch
+// Three kinds of moonlight: scattered once, a few times and many times.
+const vec3 STOPS = vec3(26.0, 9.0, 3.0);     // how quickly a cloud stops it,
+const vec3 KEEPS = vec3(0.80, 0.40, 0.10);   // how much it keeps its direction (0 = not at all, 1 = fully),
+const vec3 COUNTS = vec3(0.60, 0.30, 0.10);  // and how much of it there is
+const float PASSED = 0.12;     // how much light the clouds pass on to each other
+const float LETTERS = 0.10;    // how much of the letters' light they catch
 const float HAZE_REACH = 0.03;
 const float FARTHEST = 70.0;
 const float SHORTEST = 0.035;  // the first step of a ray
@@ -50,13 +53,14 @@ vec3 inBlock(vec3 p) {
 
 // How much cloud lies between a point and the sun, close to the point. The block knows the rest.
 float closeBy(vec3 p, float reach, float blur) {
-  return reach * (0.20 * cloudAt(p + sun * reach * 0.10, blur, 1)
-                + 0.32 * cloudAt(p + sun * reach * 0.36, blur + 0.5, 1)
-                + 0.48 * cloudAt(p + sun * reach * 0.76, blur + 1.0, 1));
+  return reach * (0.14 * cloudAt(p + sun * reach * 0.07, blur, 2)
+                + 0.30 * cloudAt(p + sun * reach * 0.29, blur + 0.5, 2)
+                + 0.56 * cloudAt(p + sun * reach * 0.72, blur + 1.0, 1));
 }
 
-float towardSun(float c, float g) {
-  float k = 1.0 + g * g - 2.0 * g * c;
+// How much of the light goes on in a direction, when `c` says how close that is to the direction it came with.
+vec3 onwards(float c, vec3 g) {
+  vec3 k = 1.0 + g * g - 2.0 * g * c;
   return (1.0 - g * g) / (k * sqrt(k));
 }
 
@@ -71,15 +75,26 @@ vec3 throughAir(vec3 color, float hidden, float reach, vec3 ray) {
   return mix(color, mix(haze, far, smoothstep(0.0, 0.7, faded)) * hidden, faded);
 }
 
+// The light of the letters. To the clouds around them they are one long, soft lamp.
+vec3 fromLetters(vec3 p, float blur) {
+  vec2 size = titleSize * titleLetter;
+  vec3 way = titleAt - p;
+  way.xy = sign(way.xy) * max(abs(way.xy) - size * vec2(0.44, 0.25), 0.0);
+  float away = length(way);
+  vec3 arrives = titleGlow * LETTERS * size.y / (size.y + 3.0 * away) / (1.0 + 0.02 * away * away);
+  if (arrives.g < 0.001) return vec3(0.0);
+  return arrives * exp(-3.0 * cloudAt(p + way * min(0.2 / away, 1.0), blur + 1.0, 1));
+}
+
 // The light that a bit of cloud at this place sends to the camera.
-vec3 lightAt(vec3 p, vec3 ray, float t, float blur, float scattered) {
-  float reach = 0.25 + t * 0.035;
-  float close = closeBy(p, reach, blur) * THICKNESS;
+vec3 lightAt(vec3 p, vec3 ray, float t, float blur, vec3 scattered) {
+  float reach = 0.22 + t * 0.03;
+  float close = closeBy(p, reach, blur);
   float through = textureLod(lit, inBlock(p + sun * reach), 0.0).b;
   // Light that was scattered many times comes from a little deeper inside.
-  vec2 around = textureLod(lit, inBlock(p + ray * 0.35), 0.0).rg;
-  float straight = DIRECT * scattered * exp(-CRISP * close) * pow(through, LONG) + GLOW * exp(-SOFT * close) * through;
-  vec3 here = sunlight * (straight + PASSED * around.r) + SKYLIGHT * mix(shadeLow, shadeHigh, around.g);
+  vec2 around = textureLod(lit, inBlock(p + ray * 0.25), 0.0).rg;
+  float straight = dot(scattered, exp(-STOPS * close) * pow(vec3(through), STOPS / SOFT));
+  vec3 here = sunlight * (straight + PASSED * around.r) + mix(shadeLow, shadeHigh, around.g) + fromLetters(p, blur);
   // Deep in the gaps everything sinks into blue haze.
   return mix(here, below, veil * smoothstep(0.6, -1.8, p.y));
 }
@@ -105,12 +120,12 @@ void main() {
   front = vec4(0.0, 0.0, 0.0, 1.0);
   bool passed = false;
   float c = dot(ray, sun);
-  float scattered = 0.30 * towardSun(c, 0.72) + 0.55 * towardSun(c, 0.1) + 0.15 * towardSun(c, -0.3);
+  vec3 scattered = COUNTS * mix(onwards(c, KEEPS), onwards(c, KEEPS * -0.3), 0.35);
 
-  // All steps stand on one ladder, and the grain moves the whole ladder by up to
+  // In clear air all steps stand on one ladder, and the grain moves the whole ladder by up to
   // one step. So the steps of all frames together leave no gaps and show no rings.
   float n = floor(stepsUntil(start)) + grain(gl_FragCoord.xy);
-  float t = distanceAfter(n), before = t, denseBefore = 0.0, stride = 1.0;
+  float t = distanceAfter(n), before = t, denseBefore = 0.0, size = 0.0;
   vec3 lightBefore = vec3(0.0);
   for (int i = 0; i < 200; i++) {
     if (i >= steps || t >= end || shows < 0.01) break;
@@ -119,18 +134,17 @@ void main() {
       front = vec4(throughAir(color, 1.0 - shows, reach / max(seen, 0.001), ray), shows);
     }
     vec3 p = eye + ray * t;
-    if (denseBefore <= 0.0) {
+    float rung = SHORTEST + LONGER * t;
+    if (size == 0.0) {
       float skip = floor(stepsUntil(t + clearAround(p)) - n);
-      if (skip > stride) { before = t; n += skip; t = distanceAfter(n); continue; }
+      if (skip > 1.0) { before = t; n += skip; t = distanceAfter(n); continue; }
     }
     float blur = max(0.0, log2((t * finest.x + finest.y) * float(textureSize(shapes, 0).x) / TILE));
     float dense = cloudAt(p, blur, 2);
-    if (dense > 0.0 && stride > 1.0) {
-      // Just inside a cloud after a long step: go back, so that its edge stays fine.
-      stride = 1.0;
-      n -= 1.0;
-      t = distanceAfter(n);
-      continue;
+    if (dense > 0.0 && size == 0.0) {
+      // The ray has just run into a cloud. Go back and look for its edge in small steps.
+      size = max((t - before) * 0.25, rung * 0.2);
+      if (t > before) { t = before + size; continue; }
     }
     if (dense + denseBefore > 0.0) {
       vec3 here = dense > 0.0 ? lightAt(p, ray, t, blur, scattered) : lightBefore;
@@ -145,11 +159,12 @@ void main() {
       shows *= 1.0 - gone;
       lightBefore = here;
     }
-    stride = dense > 0.0 ? 1.0 : 2.0;
-    denseBefore = dense;
     before = t;
-    n += stride;
-    t = distanceAfter(n);
+    denseBefore = dense;
+    if (dense > 0.0) size = clamp(0.7 / (THICKNESS * dense), rung * 0.2, rung);
+    else if (size > 0.0) size = size < rung ? size * 1.7 : 0.0;
+    if (size > 0.0) t += size;
+    else { n += floor(stepsUntil(t) - n + 0.01) + 1.0; t = distanceAfter(n); }
   }
   if (seen > 0.0) {
     reach /= seen;

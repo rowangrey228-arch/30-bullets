@@ -18,8 +18,7 @@ uniform vec4 block;         // how it lies in space, see blockFor in cloud-light
 uniform float first;        // the first slice to work out
 uniform int task;           // 0 = first guess, 1 = pass the light on once more, 2 = everything, for clouds that have drifted
 
-const float THICKNESS = 9.0;
-const float SOFT = 0.28;    // cloud scatters light mostly forward, so this share of its thickness really stops it
+const float SOFT = 2.5;     // how quickly a cloud stops soft light, for each unit of the way. Most of it is only bent a little
 const float KEPT = 0.985;   // how much of the light is left after each time it is passed on
 const float GROUND = 0.30;  // light from below, compared with the sky
 const float NEARNESS = 3.0;
@@ -43,12 +42,12 @@ float cloudAlong(vec3 p, vec3 way, float size, int detail) {
   float walked = 0.0, sum = 0.0;
   for (int i = 0; i < 18; i++) {
     vec3 q = p + way * (walked + size * 0.5);
-    if (q.y > ROOF || sum * THICKNESS * SOFT > 9.0) break;
+    if (q.y > ROOF || sum * SOFT > 9.0) break;
     sum += cloudAt(q, blurFor(size), detail) * size;
     walked += size;
     size *= 1.22;
   }
-  return sum * THICKNESS;
+  return sum * SOFT;
 }
 
 vec4 lookUp(vec3 p) {
@@ -65,16 +64,16 @@ void main() {
 
   // Nobody asks for the light in clear air far from any cloud.
   if (clearAround(p) > 0.6 + 2.0 * wide) {
-    cell = vec4(0.4, 1.0, task == 1 ? texelFetch(lit, at, 0).b : exp(-SOFT * cloudAlong(p, sun, wide, 0)), 0.0);
+    cell = vec4(0.4, 1.0, task == 1 ? texelFetch(lit, at, 0).b : exp(-cloudAlong(p, sun, wide, 0)), 0.0);
     return;
   }
   if (task == 1) cell = texelFetch(lit, at, 0);
   else {
-    float through = exp(-SOFT * cloudAlong(p, sun, wide * 0.6, 1));
+    float through = exp(-cloudAlong(p, sun, wide * 0.6, 1));
     float dense = cloudAt(p, blurFor(wide), 1);
     cell = vec4(0.0, 0.0, through, dense);
     if (task == 0) {
-      float above = exp(-0.12 * cloudAlong(p, vec3(0.0, 1.0, 0.0), wide, 0));
+      float above = exp(-0.4 * cloudAlong(p, vec3(0.0, 1.0, 0.0), wide, 0));
       cell.rg = vec2(0.75 * pow(through, 0.7), above);
       return;
     }
@@ -87,7 +86,7 @@ void main() {
     float open = 1.0, walked = 0.0, step_ = max(0.22, wide * 0.8);
     for (int k = 0; k < 4; k++) {
       vec4 there = lookUp(p + way * (walked + step_ * 0.5));
-      float stops = 1.0 - exp(-there.a * THICKNESS * SOFT * step_);
+      float stops = 1.0 - exp(-there.a * SOFT * step_);
       around += open * stops * (there.rg * KEPT + vec2(there.b * 0.25, 0.0));
       open *= 1.0 - stops;
       walked += step_;
