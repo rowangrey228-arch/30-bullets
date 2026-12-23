@@ -46,8 +46,12 @@ export async function paintMoon(renderer) {
   });
   await Promise.all([light.prepare(renderer), ...[craters, dust].map((layer) => renderer.compileAsync(layer, camera))]);
 
+  // Everything adds up, so it has to start from nothing. That is also true for the fourth number, the brightness.
+  const alpha = renderer.getClearAlpha();
   renderer.setRenderTarget(ground);
+  renderer.setClearAlpha(0);
   renderer.clear();
+  renderer.setClearAlpha(alpha);
   renderer.render(craters, camera);
   renderer.render(dust, camera);
   light.draw(renderer, picture);

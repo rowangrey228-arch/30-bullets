@@ -60,7 +60,11 @@ test('Tycho has the longest rays', () => {
   assert.equal(rays.toSorted((a, b) => longest(b) - longest(a))[0].name, 'Tycho');
 });
 
-test('the moon covers the same share of its picture where it is painted and where it is shown', () => {
-  const shown = readFileSync(new URL('../../src/scene/shaders/moon.glsl', import.meta.url), 'utf8').match(/MOON_FILL = ([\d.]+)/)[1];
-  assert.equal(Number(shown), FILL);
+test('the picture is shown the way it was painted', () => {
+  const read = (name) => readFileSync(new URL(`../../src/scene/${name}`, import.meta.url), 'utf8');
+  const shown = read('shaders/moon.glsl');
+  assert.equal(Number(shown.match(/MOON_FILL = ([\d.]+)/)[1]), FILL);
+  // The light ends where the sun stands on the horizon of the moon.
+  const sun = Number(read('moon.js').match(/SUN = \{ right: ([\d.]+)/)[1]);
+  assert.ok(Math.abs(Number(shown.match(/MOON_LIT = ([\d.]+)/)[1]) - Math.cos((sun * Math.PI) / 180)) < 0.001);
 });

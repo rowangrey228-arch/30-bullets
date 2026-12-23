@@ -9,7 +9,7 @@ uniform sampler2D ground;     // slope, height and brightness from all the crate
 uniform float fill;
 uniform vec3 sunAt;           // the direction to the sun
 
-const float STRENGTH = 0.84;  // how bright the moon is in the scene
+const float STRENGTH = 0.96;  // how bright the moon is in the scene
 
 float chance(vec3 p) {
   p = fract(p * vec3(0.1031, 0.1030, 0.0973));
@@ -66,8 +66,8 @@ void main() {
   vec4 there = wide / max(wide.r, 0.04);
   float dark = there.g * DARKEST, blue = there.b * 2.0 - 1.0, torn = there.a;
   float fray = rough(p * 17.0 + 9.0, 5, 0.74).x;
-  float lava = mix(near.r, wide.r, 0.35 + 0.45 * torn) + fray * (0.30 + 0.75 * torn);
-  float plain = smoothstep(0.24 - 0.16 * torn, 0.78 + 0.16 * torn, lava);
+  float lava = mix(near.r, wide.r, 0.45 + 0.45 * torn) + fray * (0.35 + 0.85 * torn);
+  float plain = smoothstep(0.20 - 0.18 * torn, 0.82 + 0.18 * torn, lava);
 
   // How much light the ground throws back. The plains only a third as much as the land.
   vec4 land = textureLod(ground, uv, 0.0);
@@ -77,7 +77,7 @@ void main() {
   float light = mix(landLight, plainLight, plain);
   float dust = land.w * (1.0 + 0.8 * fray);
   light = dust > 0.0 ? mix(light, 2.5, 1.0 - exp(-dust * 0.5)) : mix(0.28, light, exp(dust));
-  vec3 tone = mix(vec3(1.0, 0.955, 0.875), mix(vec3(1.03, 0.955, 0.835), vec3(0.97, 0.97, 0.95), blue * 0.5 + 0.5), plain * 0.85);
+  vec3 tone = mix(vec3(1.0, 0.955, 0.875), mix(vec3(1.06, 0.95, 0.80), vec3(0.955, 0.975, 0.955), blue * 0.5 + 0.5), plain);
 
   // The slope of the ground: craters, and hills of every size between them.
   vec3 steep = rough(p * 13.0, 4, 0.44).yzw * mix(0.060, 0.012, plain);

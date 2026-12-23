@@ -198,6 +198,12 @@ export function dustMarks(chart) {
     const length = 0.35 + 1.1 * random() ** 2;
     patch(onBall(tychoEast, tychoNorth), random() * 2 * Math.PI, rad(away), 0, rad(length), rad(0.12 + 0.16 * random()), (0.15 + 0.75 * random() ** 2) * Math.exp(-away / 45), 0.2);
   }
+  // The same dust also lies there in wide, soft bands with greyer ground between them.
+  for (let i = 0; i < 420; i += 1) {
+    const away = 12 + 62 * random();
+    const width = 0.8 + 1.6 * random();
+    patch(onBall(tychoEast, tychoNorth), random() * 2 * Math.PI, rad(away), 0, rad(width * (2 + 3 * random())), rad(width), (random() - 0.45) * 0.8, 0.12);
+  }
   // The blasts that dug the large basins drew long bright and dark stripes over the land, away from Imbrium.
   for (let i = 0; i < 1500; i += 1) {
     const away = 26 + 90 * random();
