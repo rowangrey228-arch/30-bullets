@@ -43,6 +43,11 @@ async function check(name, work, { width = 390, height = 844, allow = /^$/ } = {
 }
 
 const go = (page) => page.getByRole('button', { name: words.button }).click();
+/** These visits have the calm page, which scrolls as a whole. This makes the panels scroll, as they do over the moving galaxy. */
+const letPanelsScroll = (page) => page.evaluate(() => {
+  document.documentElement.dataset.mode = 'journey';
+  document.getElementById('tool').style.setProperty('--here', 1);
+});
 const problem = (page) => page.getByRole('alert').textContent();
 
 await check('pasted text becomes a title, 30 bullets and a source', async (page) => {
@@ -128,6 +133,23 @@ await check('"Summarize something else" empties the box and stays with the tool'
   assert.ok(await page.locator('#summary').isHidden());
   assert.ok(await page.getByLabel(words.boxLabel).isVisible());
 });
+
+for (const [place, prepare] of [['on the calm page', () => {}], ['over the moving galaxy', letPanelsScroll]]) {
+  await check(`every list opens at its title ${place}`, async (page) => {
+    await prepare(page);
+    // Safari doesn't move the view along when something above it disappears.
+    await page.addStyleTag({ content: '* { overflow-anchor: none; }' });
+    for (const list of ['first', 'second']) {
+      await page.getByLabel(words.boxLabel).fill(TEXT);
+      await go(page);
+      await page.locator('#bullets li').first().waitFor();
+      const { y } = await page.locator('#summary-title').boundingBox();
+      assert.ok(y >= 0 && y < 200, `the title of the ${list} list is at ${y}`);
+      // This button is at the end of the list, so the list is scrolled now.
+      await page.getByRole('button', { name: words.another }).click();
+    }
+  });
+}
 
 await check('near misses and notes are shown honestly', async (page) => {
   claude.setReplies(['honey-bees-27']);

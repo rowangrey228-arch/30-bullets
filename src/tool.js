@@ -1,7 +1,6 @@
 // The box, the bullets and everything between them. This file knows nothing
 // about the 3D background. It only announces what it is doing, so that the
-// background can react: window gets a "tool" event with the state "idle",
-// "working" or "done".
+// background can react: <html data-tool> is "idle", "working" or "done".
 import settings from '../settings.js';
 import { askForSummary, Problem } from './ask.js';
 import { fill } from './words.js';
@@ -76,8 +75,8 @@ export function startTool() {
     try {
       const request = chosenPdf ? await readPdfFile(chosenPdf) : { input: box.value };
       const result = await askForSummary(request, { signal: working.signal, onStage: showStage });
-      show(result);
       setState('done');
+      show(result);
     } catch (error) {
       setState('idle');
       if (error.name !== 'AbortError') {
@@ -118,6 +117,7 @@ export function startTool() {
     find('source').replaceChildren(sourceLabel(result.source));
     find('copy').textContent = words.copy;
     find('summary').hidden = false;
+    find('summary').scrollTop = 0; // The browser remembers how far the last list was scrolled.
     find('summary-title').focus({ preventScroll: true });
     find('summary').scrollIntoView({ block: 'start' });
   }
