@@ -1,16 +1,22 @@
-// Draws the site's name into a picture that the solid letters in the sky are made
-// from. Red says where the letters are. Green says how far a spot is inside a letter,
-// or outside if it is negative. Their shape, their light and their shadow need that.
+// Draws the words of the sign in the sky into one picture: the name, which becomes
+// solid letters, and the small line that is printed on the glass under it. Red says
+// where any of them are. Green says how far a spot is inside one of the solid
+// letters, or outside if it is negative. Their shape, light and shadow need that.
 import { DataTexture, DataUtils, HalfFloatType, LinearFilter, RGFormat } from 'three';
 
-// All in letter heights.
+// All in letter heights of the name.
 const REACH = 0.24;       // how far from a letter the distances go
 const SPACING = 0.045;    // more room between the letters than in a text, because they are thick
-const GAP = 0.44;         // between two lines
-const PIXELS = 800000;    // enough for smooth edges, few enough to be quick
+const GAP = 0.44;         // between two lines of the name
+const UNDER = 0.50;       // from the name to the small line
+const PIXELS = 1.2e6;     // enough for smooth edges, few enough to be quick
 
-/** `box` is the room for the name in pixels. Sizes in the result count in letter heights. */
-export function drawLetters({ text, font, box }) {
+/**
+ * `box` is the room for the words in pixels, and `line.size` the size of the small
+ * line. Sizes in the result count in letter heights: those of the picture, and how
+ * far the feet of the name stand below its middle.
+ */
+export function drawLetters({ text, font, line, box }) {
   const canvas = document.createElement('canvas');
   const pen = canvas.getContext('2d', { willReadFrequently: true });
   pen.font = font.replace('SIZE', '100px');
@@ -18,28 +24,39 @@ export function drawLetters({ text, font, box }) {
 
   // Break the name into lines of one size, the way that gives the biggest letters.
   const { lines, letter } = waysToBreak(text.trim().split(/\s+/)).map((words) => {
-    const lines = words.map((line) => setLine(line, pen, capital));
+    const lines = words.map((each) => setLine(each, pen, capital));
     const widest = Math.max(...lines.map(({ width }) => width));
     return { lines, letter: Math.min(box.width / widest, box.height / tallness(lines)) };
   }).sort((a, b) => b.letter - a.letter)[0];
+  const small = setSmall(line, box.width, pen);
 
-  const over = Math.max(0, ...lines.map((line) => line.over));
-  const wide = Math.max(...lines.map(({ width }) => width)) + REACH * 2;
-  const high = tallness(lines) + (over + REACH) * 2;
+  const over = Math.max(0, ...lines.map((each) => each.over));
+  const wide = Math.max(...lines.map(({ width }) => width), small.width / letter) + REACH * 2;
+  const foot = REACH + over + tallness(lines);
+  const high = foot + Math.max(over, UNDER + small.height / letter) + REACH;
   const unit = Math.min(letter * 2, Math.sqrt(PIXELS / (wide * high)));
   canvas.width = Math.ceil(wide * unit);
   canvas.height = Math.ceil(high * unit);
-  pen.font = font.replace('SIZE', `${(unit / capital) * 100}px`);
-  lines.forEach(({ letters, left, width }, i) => {
-    const foot = canvas.height / 2 + (i + 1 + GAP * i - tallness(lines) / 2) * unit;
-    for (const { sign, at } of letters) pen.fillText(sign, canvas.width / 2 + (at - left - width / 2) * unit, foot);
-  });
-
   const { width, height } = canvas;
-  const { data } = pen.getImageData(0, 0, width, height);
+  pen.font = font.replace('SIZE', `${(unit / capital) * 100}px`);
+  lines.forEach(({ letters, left, width: long }, i) => {
+    const y = (foot - (lines.length - 1 - i) * (1 + GAP)) * unit;
+    for (const { sign, at } of letters) pen.fillText(sign, width / 2 + (at - left - long / 2) * unit, y);
+  });
   const ink = new Uint8Array(width * height);
-  for (let i = 0; i < ink.length; i += 1) ink[i] = data[i * 4 + 3];
+  const read = () => {
+    const { data } = pen.getImageData(0, 0, width, height);
+    for (let i = 0; i < ink.length; i += 1) ink[i] = data[i * 4 + 3];
+  };
+  read();
   const inside = distances(ink, width, height, REACH * unit);
+
+  const scale = unit / letter;
+  pen.font = line.font.replace('SIZE', `${small.size * scale}px`);
+  pen.textAlign = 'center';
+  small.lines.forEach((words, i) => pen.fillText(words, width / 2, (foot + UNDER) * unit + (small.first + i * small.step) * scale));
+  read();
+
   const picture = new Uint16Array(width * height * 2);
   for (let i = 0; i < ink.length; i += 1) {
     // The first row of a picture is at the bottom.
@@ -51,7 +68,34 @@ export function drawLetters({ text, font, box }) {
   texture.magFilter = LinearFilter;
   texture.minFilter = LinearFilter;
   texture.needsUpdate = true;
-  return { texture, width: width / unit, height: height / unit, tall: tallness(lines), letter };
+  return { texture, letter, width: width / unit, height: height / unit, foot: foot - height / unit / 2 };
+}
+
+/** Breaks the small line where it has to, into lines of about the same length. All in pixels. */
+function setSmall({ text, font, size }, room, pen) {
+  pen.font = font.replace('SIZE', `${size}px`);
+  const words = text.trim().split(/\s+/);
+  const fill = (most) => words.slice(1).reduce((lines, word) => {
+    const longer = `${lines.at(-1)} ${word}`;
+    if (pen.measureText(longer).width > most) lines.push(word);
+    else lines[lines.length - 1] = longer;
+    return lines;
+  }, [words[0]]);
+  let lines = fill(room);
+  for (let most = room; most > room / 2; most *= 0.97) {
+    const next = fill(most);
+    if (next.length > lines.length) break;
+    lines = next;
+  }
+  const width = Math.max(...lines.map((each) => pen.measureText(each).width));
+  const { actualBoundingBoxAscent: first } = pen.measureText('H');
+  const { actualBoundingBoxDescent: tail } = pen.measureText('gp,');
+  const step = size * 1.35;
+  const fit = Math.min(1, room / width);     // only a single endless word is ever too wide
+  return {
+    lines, size: size * fit, width: width * fit, first: first * fit, step: step * fit,
+    height: (first + step * (lines.length - 1) + tail) * fit,
+  };
 }
 
 const tallness = (lines) => lines.length + GAP * (lines.length - 1);

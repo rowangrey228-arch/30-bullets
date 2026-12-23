@@ -99,7 +99,7 @@ h1 {
   color: white;
 }
 .tagline {
-  font-size: clamp(1.05rem, 0.85rem + 0.55vw, 1.4rem);
+  font-size: clamp(1.05rem, 0.8rem + 0.85vw, 1.75rem);
   font-weight: 600;
   text-wrap: balance;
 }
@@ -125,16 +125,9 @@ h1 {
   opacity: calc(1 - var(--gone));
   pointer-events: none;
 }
-/* The real title is part of the scene. This one is for screen readers and search engines. */
-[data-mode="journey"] h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-/* It stands under the panel of glass. The feet of the letters are at 43% (FOOT in title.js). */
-[data-mode="journey"] .tagline {
-  position: absolute;
-  inset: calc(43% + 7.5vh) 6vw auto;
-  transform: translateY(calc(var(--gone) * -12vh));
-  transition: opacity 1.4s ease;
-}
-[data-mode="journey"] .title-card:not(.in-3d) :is(.tagline, .scroll-hint) { opacity: 0; }
+/* The scene shows these two words in 3D, in this font and size. Here they are for screen readers and search engines. */
+[data-mode="journey"] :is(h1, .tagline) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+[data-mode="journey"] .title-card:not(.in-3d) .scroll-hint { opacity: 0; }
 [data-mode="journey"] .scroll-hint {
   position: absolute;
   inset: auto 0 0;
