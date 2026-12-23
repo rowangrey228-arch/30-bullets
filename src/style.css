@@ -159,6 +159,8 @@ h1 {
 [data-mode="journey"] .away { visibility: hidden; }
 /* Hidden, but still in reach of the Tab key, which flies the camera there. */
 [data-mode="journey"] .tool.away { visibility: visible; pointer-events: none; }
+/* Until it is completely there, a finger on its lists moves the camera. */
+[data-mode="journey"] .tool:not(.ready) :is(.panel, textarea) { touch-action: pinch-zoom; }
 
 /* ── The tool ───────────────────────────────────────────────────────────── */
 
