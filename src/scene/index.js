@@ -90,7 +90,7 @@ export async function startScene(canvas, { level, titleStyle }) {
     const { shapes, map } = await makeNoise(renderer, 128);
     Object.assign(shared, {
       drift: value(new Vector2()),
-      ...makeSky(),
+      ...await makeSky(renderer),
       map: value(map),
       sun: value(new Vector3(0, 1, 0)),   // where the light comes from: the moon
       moonAt: value(new Vector2()),
@@ -105,7 +105,7 @@ export async function startScene(canvas, { level, titleStyle }) {
   }
   const onlySpace = backdrop({});
   const stars = new Stars(shared, settings.motion.stars);
-  await Promise.all([painter, clouds, glass, withSky, onlySpace, stars].map((part) => part?.prepare(renderer)));
+  await Promise.all([painter, title, clouds, glass, withSky, onlySpace, stars].map((part) => part?.prepare(renderer)));
 
   let place;
   let moon;
