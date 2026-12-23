@@ -27,6 +27,8 @@ const IS_FILE_OR_NUMBER = /^(?:\S+\.\w{3,4}|[\d.,]+\w?)$/;
 /** Explains an answer that says it isn't the page, such as "404 Not Found". */
 export function problemWith(status, html, wholePage) {
   if (status >= 200 && status < 300) return null;
+  // Many sites carry a robot check on every page, also on the one that says a page is gone.
+  if ([404, 410].includes(status) && GONE_WORDS.test(wholePage)) return new SiteError('broken_link');
   // Sites send their "are you a robot" page with all sorts of numbers, so look at the page first.
   if (isBotCheck(html, wholePage)) return new SiteError('blocked');
   if ([403, 405, 406, 429, 451, 999].includes(status)) return new SiteError('blocked');

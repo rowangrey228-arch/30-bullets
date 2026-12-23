@@ -48,6 +48,14 @@ test('a check for robots is recognized, whatever its number', () => {
   }
 });
 
+test('a page that is gone says so, also on a site that checks for robots', () => {
+  const gone = '<title>Page not found | Bees</title><h1>Page not found</h1><p>That page doesn\'t exist here.</p>';
+  for (const extra of ['<script src="/_Incapsula_Resource?x=1"></script>', '<form><input type="email"><div class="g-recaptcha"></div></form>']) {
+    for (const status of [404, 410]) refuses(gone + extra, 'broken_link', { status });
+  }
+  refuses('<title>Just a moment...</title><script>window._cf_chl_opt = {}</script>', 'blocked', { status: 404 });
+});
+
 test('a login page is never taken for the page behind it', async () => {
   const form = '<title>Example</title><form><input name="user"><input type="password"><p>Welcome back. Log in to see posts from your friends.</p></form>';
   refuses(form, 'needs_login');
