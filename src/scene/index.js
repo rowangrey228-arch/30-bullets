@@ -1,6 +1,6 @@
 // The whole background: sky, clouds, glass, title, galaxy and stars. The page calls
 // `draw` for every frame and says how deep the camera is.
-import { MathUtils, Matrix3, Vector2, Vector3, WebGLRenderer } from 'three';
+import { MathUtils, Matrix3, Vector2, Vector3, Vector4, WebGLRenderer } from 'three';
 import settings from '../../settings.js';
 import { cameraAt, lookAlong } from './camera.js';
 import { CloudLight } from './cloud-light.js';
@@ -93,7 +93,8 @@ export async function startScene(canvas, { level, titleStyle }) {
       ...await makeSky(renderer),
       map: value(map),
       sun: value(new Vector3(0, 1, 0)),   // where the light comes from: the moon
-      moonAt: value(new Vector2()),
+      moonPlace: value(new Vector4()),    // the direction to its middle, and its radius at distance 1
+      moonAt: value(new Vector2()),       // its middle on the screen, counted like `lens`
       moonRadius: value(1),
       ...title.uniforms,
     });
@@ -120,6 +121,7 @@ export async function startScene(canvas, { level, titleStyle }) {
     if (!titleStyle) return;
     moon = placeMoon(shared.lens.value);
     shared.sun.value.copy(moon.light);
+    shared.moonPlace.value.set(...moon.direction, moon.radius);
     shared.moonRadius.value = moon.radius;
     title.setSize(width, height, renderer.getPixelRatio());
     glass.setSize(width, height, renderer.getPixelRatio());
