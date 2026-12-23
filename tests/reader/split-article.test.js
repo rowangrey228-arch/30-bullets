@@ -41,7 +41,9 @@ test('an article is never cut short when one of its pages is missing', async () 
   await assert.rejects(reading, { code: 'broken_link' });
 });
 
-test('an article that never ends is given up', async () => {
+test('an article that never ends is given up', async (t) => {
+  // Here only the number of parts counts, so a slow computer gets all the time it needs.
+  t.mock.method(AbortSignal, 'timeout', () => new AbortController().signal);
   const pages = Object.fromEntries(Array.from({ length: 99 }, (_, index) => [
     `https://example.com/bees${index ? `/${index + 1}` : ''}`, part(index + 1, `/bees/${index + 2}`),
   ]));
