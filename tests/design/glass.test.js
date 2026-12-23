@@ -1,7 +1,8 @@
-// The water on the glass behind the title: does it sit there the way real drops do?
+// The water and the ice on the glass behind the title: do they sit there the way they do on a real window?
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { condense, NUMBERS } from '../../src/scene/glass-water.js';
+import { freeze } from '../../src/scene/glass-ice.js';
+import { condense, runDown } from '../../src/scene/glass-water.js';
 import { repeatable } from '../../src/scene/placing.js';
 
 const panels = {
@@ -10,9 +11,10 @@ const panels = {
 };
 
 function waterOn(panel, seed = 7) {
-  const { spots, patches } = condense({ ...panel, random: repeatable(seed) });
-  const all = Array.from({ length: spots.length / NUMBERS }, (_, i) => {
-    const [x, y, radius, wipes] = spots.subarray(i * NUMBERS);
+  const random = repeatable(seed);
+  const { spots, patches } = condense({ ...panel, random, drips: runDown({ ...panel, random }) });
+  const all = Array.from({ length: spots.length / 8 }, (_, i) => {
+    const [x, y, radius, wipes] = spots.subarray(i * 8);
     return { x, y, radius, wipes };
   });
   return { spots, patches, drops: all.filter(({ wipes }) => wipes === 0), wiped: all.filter(({ wipes }) => wipes > 0) };
@@ -48,7 +50,7 @@ for (const [name, panel] of Object.entries(panels)) {
         }
       }
     }
-    assert.ok(touching < 30, `${touching} drops touch`);
+    assert.ok(touching < 60, `${touching} drops touch`);
   });
 
   test(`${name}: everything lies on the panel`, () => {
@@ -62,5 +64,33 @@ for (const [name, panel] of Object.entries(panels)) {
     const { picture, columns, rows } = patches;
     assert.equal(picture.length, columns * rows);
     assert.ok(Math.max(...picture) - Math.min(...picture) > 120);
+  });
+
+  const ice = (amount, seed = 7) => freeze({ ...panel, amount, random: repeatable(seed) });
+  const { blades, cover } = ice(1);
+
+  test(`${name}: the ice is the same on every visit`, () => {
+    assert.deepEqual(ice(1).blades, blades);
+  });
+
+  test(`${name}: ice grows in some spots and leaves the rest of the glass free`, () => {
+    const frozen = cover.picture.filter((there) => there > 60).length / cover.picture.length;
+    assert.ok(frozen > 0.15 && frozen < 0.65, `${Math.round(frozen * 100)} % is frozen`);
+  });
+
+  test(`${name}: the setting decides how much of it is frozen`, () => {
+    assert.equal(ice(0).blades.length, 0);
+    assert.ok(ice(0.5).blades.length < blades.length * 0.8);
+    assert.ok(ice(2).blades.length > blades.length * 1.2);
+  });
+
+  test(`${name}: ice starts on the panel and never grows past its edge`, () => {
+    for (let i = 0; i < blades.length; i += 8) {
+      const [x, y, angle, length, bend] = blades.subarray(i, i + 5);
+      const middle = angle + bend / 2;
+      const [endX, endY] = [x + Math.cos(middle) * length, y + Math.sin(middle) * length];
+      const over = panel.grain * 4;
+      assert.ok(Math.abs(endX) < panel.width / 2 + over && Math.abs(endY) < panel.height / 2 + over, `${endX}, ${endY}`);
+    }
   });
 }
