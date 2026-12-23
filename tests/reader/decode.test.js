@@ -24,6 +24,21 @@ test('real UTF-8 wins over a wrong name, and unknown names do no harm', () => {
   assert.equal(decodeText(bytes(0x63, 0x61, 0x66, 0xE9), 'text/html; charset=no-such-alphabet'), 'café');
 });
 
+test('one broken letter does not spoil the whole page', () => {
+  // The first half of the last "ü" is missing.
+  const page = joined(Buffer.from('Bienenstöcke für Köln, Zürich, Düren, München und T'), bytes(0xBC), 'bingen');
+  for (const type of ['text/html', 'text/html; charset=iso-8859-1']) {
+    assert.equal(decodeText(page, type), 'Bienenstöcke für Köln, Zürich, Düren, München und T\uFFFDbingen');
+  }
+  // Signs that the site itself broke long ago are part of its text.
+  assert.equal(decodeText(Buffer.from('K\uFFFDln')), 'K\uFFFDln');
+  // In other alphabets, a few letters look like UTF-8 by chance: "ß“" in windows-1252, "蜂" and "年" in EUC-JP.
+  const western = Buffer.from('845669656c20537061df932c2073616774204afc7267656e2e', 'hex');
+  assert.equal(decodeText(western), '„Viel Spaß“, sagt Jürgen.');
+  const japanese = Buffer.from('cbaa2032303138c7af2032303139c7af2032303230c7af20a4cf', 'hex');
+  assert.equal(decodeText(joined('<meta charset="euc-jp">', japanese)), '<meta charset="euc-jp">蜂 2018年 2019年 2020年 は');
+});
+
 test('a mark at the start of the file beats everything else', () => {
   assert.equal(decodeText(joined(bytes(0xEF, 0xBB, 0xBF), Buffer.from('蜂')), 'text/html; charset=windows-1251'), '蜂');
   assert.equal(decodeText(joined(bytes(0xFF, 0xFE), Buffer.from('蜂蜜', 'utf16le'))), '蜂蜜');

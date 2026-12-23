@@ -1,3 +1,4 @@
+import { isUtf8 } from 'node:buffer';
 import { SiteError } from '../errors.js';
 
 // How a file can start. The last two are the "<" of a page that uses two bytes for every letter.
@@ -20,9 +21,8 @@ export function decodeText(bytes, contentType = '') {
   // Some pages name the wrong alphabet. Bytes that form proper UTF-8 letters are
   // never anything else, so that beats whatever the page says.
   if (bytes.some((byte) => byte > 127)) {
-    try {
-      return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
-    } catch { /* Not UTF-8. Go by the name instead. */ }
+    const text = new TextDecoder().decode(bytes);
+    if (isUtf8(bytes) || isNearlyUtf8(text)) return text;
   }
 
   // Many servers call every page Western without looking. If that gives nonsense, the page itself may know better.
@@ -46,6 +46,21 @@ export function isUtf16(bytes, contentType) {
 
 function findMark(bytes) {
   return MARKS.find((one) => one.bytes.every((byte, index) => bytes[index] === byte));
+}
+
+/**
+ * Some sites cut a text in the middle of a letter, which leaves a "\uFFFD". The rest of the page is still UTF-8.
+ * A page in another alphabet has many more of these signs than proper letters.
+ */
+function isNearlyUtf8(text) {
+  let letters = 0;
+  let broken = 0;
+  for (let at = 0; at < text.length; at += 1) {
+    const code = text.charCodeAt(at);
+    if (code === 0xFFFD) broken += 1;
+    else if (code > 127) letters += 1;
+  }
+  return letters > 5 * broken;
 }
 
 function decodeAs(name, bytes) {
