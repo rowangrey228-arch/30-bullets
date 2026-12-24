@@ -1,0 +1,29 @@
+How honey bees tell each other where to find food
+
+- Honey bees tell nestmates where food is by dancing on the comb inside the dark hive.
+- The waggle dance gives both the direction and the distance of a flower patch.
+- Karl von Frisch, an Austrian zoologist, worked out what the dance means in the 1940s.
+- Swarms use the same dance to agree on a new home.
+- A 2023 study in the journal Science found that bees dance more precisely if they could follow experienced dancers when they were young.
+- A dancing bee runs straight ahead while shaking its body, then circles back and repeats the run.
+- The angle between the straight run and straight up matches the angle between the food and the sun.
+- A longer run means a longer flight: about one second of waggling stands for roughly one kilometre.
+- 1973 was the year von Frisch shared the Nobel Prize in Physiology or Medicine with Konrad Lorenz and Nikolaas Tinbergen.
+- Food closer than about 50 metres is announced with a round dance that gives no clear direction.
+- Bees follow the dance with their antennae, because it is too dark in the hive to see it.
+- The dancer hands out small drops of nectar, so followers learn how the flowers taste and smell.
+- During a long dance, the dancer slowly changes its angle to keep up with the moving sun.
+- Bees can work out where the sun is on cloudy days, because they see patterns of polarized light in the sky.
+- A forager repeats the dance more often when the nectar is rich in sugar.
+- Foragers that come back with weak nectar often don't dance at all.
+- A worker bee visits 50 to 100 flowers on one trip.
+- One worker makes about one twelfth of a teaspoon of honey in its whole life.
+- A summer worker lives for about six weeks and collects food only in the last two or three.
+- Most foraging happens within three kilometres of the hive, but bees have been seen more than ten kilometres away.
+- Scout bees dance for the nest sites they have visited, and better sites get longer dances.
+- Thomas Seeley of Cornell University found that a swarm decides once about 20 to 30 scouts have gathered at one site.
+- Scouts stop rival dancers by bumping into them with a short beep, known as the stop signal.
+- The stop signal also warns of danger at a flower patch, such as a waiting spider.
+- Different species of honey bee use different "dialects": the same dance stands for different distances.
+- Researchers in Berlin built a robot bee whose dance was followed by real bees in the hive.
+- Small doses of the insecticide imidacloprid made foragers dance far less in a 2012 experiment.

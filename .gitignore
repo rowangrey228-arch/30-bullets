@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.vite/
+.vercel/
+.env
+.env.*
+!.env.example
+tests/output/
+.DS_Store

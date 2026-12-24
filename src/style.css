@@ -1,0 +1,376 @@
+/* The look of the page. Its colors and fonts come from settings.js. */
+
+/* Red Hat Display in one strong weight, for the name of the site. */
+@font-face {
+  font-family: "Red Hat Display";
+  font-weight: 700;
+  src: url("/fonts/red-hat-display-latin.woff2") format("woff2");
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215;
+}
+@font-face {
+  font-family: "Red Hat Display";
+  font-weight: 700;
+  src: url("/fonts/red-hat-display-latin-ext.woff2") format("woff2");
+  font-display: swap;
+  unicode-range: U+0100-02BA, U+1E00-1E9F, U+1EF2-1EFF, U+20A0-20AB, U+20AD-20C0, U+2113;
+}
+/* Noto Serif Display in its blackest, narrowest cut, drawn 1.3 times as tall. */
+@font-face {
+  font-family: "Noto Serif Display";
+  font-weight: 900;
+  src: url("/fonts/noto-serif-display-latin.woff2") format("woff2");
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215;
+}
+@font-face {
+  font-family: "Noto Serif Display";
+  font-weight: 900;
+  src: url("/fonts/noto-serif-display-latin-ext.woff2") format("woff2");
+  font-display: swap;
+  unicode-range: U+0100-02BA, U+1E00-1E9F, U+1EF2-1EFF, U+20A0-20AB, U+20AD-20C0, U+2113;
+}
+@font-face {
+  font-family: "Hanken Grotesk";
+  font-weight: 400 700;
+  src: url("/fonts/hanken-grotesk-latin.woff2") format("woff2");
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215;
+}
+@font-face {
+  font-family: "Hanken Grotesk";
+  font-weight: 400 700;
+  src: url("/fonts/hanken-grotesk-latin-ext.woff2") format("woff2");
+  font-display: swap;
+  unicode-range: U+0100-02BA, U+1E00-1E9F, U+1EF2-1EFF, U+20A0-20AB, U+20AD-20C0, U+2113;
+}
+
+*, ::before, ::after { box-sizing: border-box; }
+
+:root {
+  --faint: color-mix(in srgb, var(--text) 74%, var(--background));
+  --bright: color-mix(in srgb, var(--accent) 45%, white);
+  --glass: color-mix(in srgb, var(--background) 70%, transparent);
+  color-scheme: dark;
+  accent-color: var(--accent);
+}
+
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--text);
+  font: 1.0625rem/1.6 var(--body-font), system-ui, sans-serif;
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+h1, h2, p, ul { margin: 0; padding: 0; }
+h1, h2 { text-wrap: balance; }
+h2 { font-family: var(--headline-font), Georgia, serif; font-weight: 900; }
+button, textarea { font: inherit; color: inherit; }
+a { color: var(--accent); text-underline-offset: 0.2em; }
+::selection { background: var(--accent); color: var(--background); }
+[hidden] { display: none !important; }
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+:focus-visible { outline: 2px solid var(--bright); outline-offset: 4px; }
+
+#scene {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 1.4s ease;
+}
+#scene.ready { opacity: 1; }
+
+/* ── The title over the sky ─────────────────────────────────────────────── */
+
+.title-card { text-align: center; }
+h1 {
+  font-family: var(--title-font), system-ui, sans-serif;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  line-height: 1.08;
+  overflow-wrap: anywhere;
+  color: white;
+}
+.tagline {
+  font-size: clamp(1.05rem, 0.8rem + 0.85vw, 1.75rem);
+  font-weight: 600;
+  text-wrap: balance;
+}
+.scroll-hint {
+  font-size: 0.95rem;
+  font-weight: 600;
+  /* Clouds in the moonlight drift past behind this word. */
+  text-shadow: 0 0 0.4em rgb(5 9 18 / 0.75), 0 0 1.2em rgb(5 9 18 / 0.75);
+}
+
+/* ── The journey: a fixed stage as big as the screen ────────────────────── */
+
+[data-mode="journey"], [data-mode="journey"] body { height: 100%; overflow: hidden; overscroll-behavior: none; touch-action: pinch-zoom; }
+/* The night sky over the clouds, until the real one is ready. */
+:is([data-mode="journey"], html:not([data-mode])) body { background: linear-gradient(#0b101b, #111927 30%, #1c2738 50%, #2c3a4d 60%, #1d2737 66%, #151d2b) fixed; }
+[data-mode="journey"] main { position: fixed; inset: 0; overflow: clip; }
+[data-mode="journey"] .title-card {
+  --gone: 0;
+  position: absolute;
+  inset: 0;
+  opacity: calc(1 - var(--gone));
+  pointer-events: none;
+}
+/* The scene shows these two words in 3D, in this font and size. Here they are for screen readers and search engines. */
+[data-mode="journey"] :is(h1, .tagline) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+[data-mode="journey"] .title-card:not(.in-3d) .scroll-hint { opacity: 0; }
+[data-mode="journey"] .scroll-hint {
+  position: absolute;
+  inset: auto 0 0;
+  display: grid;
+  justify-items: center;
+  gap: 0.7rem;
+  padding-bottom: max(3.4vh, env(safe-area-inset-bottom));
+  transition: opacity 1.4s ease;
+}
+/* A fine line with a light running down it, towards the clouds. */
+[data-mode="journey"] .scroll-hint::after {
+  content: "";
+  width: 1px;
+  height: clamp(24px, 6vh, 56px);
+  background: linear-gradient(transparent 0 35%, white 50%, transparent 65%) 0 0 / 100% 300%, rgb(255 255 255 / 0.28);
+  animation: fall 2.4s cubic-bezier(0.6, 0, 0.3, 1) infinite;
+}
+@keyframes fall { from { background-position: 0 100%, 0 0; } to { background-position: 0 0, 0 0; } }
+
+[data-mode="journey"] .tool {
+  --here: 0;
+  position: absolute;
+  inset: var(--top, 0) 0 auto;
+  height: var(--screen, 100%);
+  container: tool / size;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: clamp(8px, 3vh, 32px) clamp(10px, 5vw, 6rem);
+  opacity: var(--here);
+  transform: scale(calc(0.92 + 0.08 * var(--here)));
+}
+[data-mode="journey"] .away { visibility: hidden; }
+/* Hidden, but still in reach of the Tab key, which flies the camera there. */
+[data-mode="journey"] .tool.away { visibility: visible; pointer-events: none; }
+/* Until it is completely there, a finger on its lists moves the camera. */
+[data-mode="journey"] .tool:not(.ready) :is(.panel, textarea) { touch-action: pinch-zoom; }
+
+/* ── The tool ───────────────────────────────────────────────────────────── */
+
+.panel {
+  position: relative;
+  width: min(100%, 41rem);
+  padding: clamp(1.25rem, 2.6vw, 2.6rem);
+  border-radius: 1.6rem;
+  background:
+    radial-gradient(120% 90% at 100% 0%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 60%),
+    linear-gradient(200deg, rgb(255 255 255 / 0.07), transparent 40%),
+    var(--glass);
+  -webkit-backdrop-filter: blur(26px) saturate(1.5);
+  backdrop-filter: blur(26px) saturate(1.5);
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.07),
+    inset -1px 1px 0 color-mix(in srgb, var(--bright) 55%, transparent),
+    inset -14px 14px 40px -28px var(--accent),
+    0 2.5rem 6rem rgb(0 0 0 / 0.55);
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .panel { background: color-mix(in srgb, var(--background) 93%, white); }
+}
+[data-mode="journey"] .panel {
+  flex: 0 1 auto;
+  max-height: 100%;
+  margin-block: auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y pinch-zoom;
+}
+.panel h2 {
+  font-size: clamp(2.1rem, 1.3rem + 3.2vw, 3.9rem);
+  line-height: 1.04;
+  overflow-wrap: anywhere;
+  /* Room for the dots on an Ü and the tails of a g or J, which would lose their color without it. */
+  padding: 0.2em 0.06em calc(0.2em + 0.5rem);
+  margin: -0.2em -0.06em calc(-0.2em - 0.5rem);
+}
+/* Browsers from before 2024 can't fill letters with a background, and show them in one color. */
+@supports (background: linear-gradient(color-mix(in srgb, red, red), red) text) {
+  .panel h2 {
+    color: transparent;
+    /* The places of the three colors take that room into account. */
+    background: linear-gradient(170deg, white 0.207em, var(--text) calc(45% + 0.109em - 0.222rem), color-mix(in srgb, var(--accent) 80%, white) calc(100% - 0.01em - 0.492rem)) text;
+  }
+}
+.intro { margin: 0.9rem 0 1.5rem; color: var(--faint); font-size: 1.1rem; }
+
+textarea {
+  display: block;
+  width: 100%;
+  min-height: 9.5rem;
+  padding: 1.05rem 1.2rem;
+  resize: none;
+  border: 0;
+  border-radius: 1.05rem;
+  background: rgb(0 0 0 / 0.42);
+  box-shadow: inset 0 2px 10px rgb(0 0 0 / 0.6), inset 0 0 0 1px rgb(255 255 255 / 0.10), 0 1px 0 rgb(255 255 255 / 0.10);
+  touch-action: pan-y pinch-zoom;
+  transition: box-shadow 0.25s;
+}
+textarea::placeholder { color: var(--faint); opacity: 1; }
+textarea:hover { box-shadow: inset 0 2px 10px rgb(0 0 0 / 0.6), inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent), 0 1px 0 rgb(255 255 255 / 0.10); }
+textarea:focus-visible {
+  outline: 0;
+  box-shadow: inset 0 2px 10px rgb(0 0 0 / 0.6), inset 0 0 0 2px var(--accent), 0 0 2.2rem color-mix(in srgb, var(--accent) 26%, transparent);
+}
+
+.actions { display: flex; flex-wrap: wrap; gap: 0.8rem; margin-top: 1.2rem; }
+.pick { position: relative; display: inline-flex; }
+.main, .quiet {
+  position: relative;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 3.25rem;
+  padding: 0.6rem 1.8rem;
+  border: 0;
+  border-radius: 9in;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  text-align: center;
+  cursor: pointer;
+  transition: transform 0.18s, box-shadow 0.25s, background-color 0.25s, color 0.25s;
+}
+.main {
+  color: color-mix(in srgb, var(--background) 92%, var(--accent));
+  background: linear-gradient(178deg, color-mix(in srgb, var(--accent) 30%, white), var(--accent) 52%, color-mix(in srgb, var(--accent) 82%, #7a3d10));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.75), inset 0 -2px 3px rgb(90 40 0 / 0.35), 0 0.5rem 1.8rem -0.4rem color-mix(in srgb, var(--accent) 60%, transparent);
+}
+/* A light that sweeps over the metal. */
+.main::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 35%, rgb(255 255 255 / 0.75) 50%, transparent 65%) 130% 0 / 250% 100% no-repeat;
+}
+.quiet {
+  color: var(--text);
+  background-color: rgb(255 255 255 / 0.06);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.16), inset 0 1px 0 rgb(255 255 255 / 0.18);
+}
+@media (hover: hover) {
+  .main:hover { transform: translateY(-2px); box-shadow: inset 0 1px 0 white, inset 0 -2px 3px rgb(90 40 0 / 0.35), 0 0.9rem 2.6rem -0.3rem color-mix(in srgb, var(--accent) 85%, transparent); }
+  .main:hover::after { background-position: -40% 0; transition: background-position 0.7s ease; }
+  .quiet:hover { color: var(--bright); background-color: color-mix(in srgb, var(--accent) 16%, transparent); box-shadow: inset 0 0 0 1px var(--accent), 0 0.5rem 2rem -0.6rem var(--accent); }
+}
+.main:active, .quiet:active { transform: scale(0.97); transition-duration: 0.05s; }
+.main:active { box-shadow: inset 0 3px 8px rgb(90 40 0 / 0.55); }
+.unseen:focus-visible + .quiet { outline: 2px solid var(--bright); outline-offset: 4px; }
+
+/* Browsers from before 2023 can't mix colors, and get plain ones. */
+@supports not (color: color-mix(in srgb, red, red)) {
+  :root { --faint: var(--text); --bright: var(--accent); }
+  .panel { background: var(--background); }
+  .main { background: var(--accent); color: var(--background); }
+}
+
+.chosen { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.8rem; overflow-wrap: anywhere; }
+.status:not(:empty), .problem:not(:empty) { margin-top: 1.1rem; }
+.problem { scroll-margin: 1.25rem; color: var(--bright); font-weight: 600; overflow-wrap: anywhere; }
+/* What the owner needs to know to fix it. */
+.for-owner { display: block; margin-top: 0.6rem; color: var(--text); font-size: 0.95rem; font-weight: 400; }
+
+/* One panel at a time: the bullets take the place of the box. */
+[data-tool="done"] #ask { display: none; }
+#summary-title { outline: none; margin-bottom: 1.1rem; font-size: clamp(1.9rem, 1.3rem + 2.2vw, 3rem); }
+#bullets { list-style: none; display: grid; gap: 1.05rem; }
+#bullets li { position: relative; padding-left: 1.7rem; overflow-wrap: anywhere; }
+#bullets li::before {
+  content: "";
+  position: absolute;
+  left: 0.1rem;
+  top: 0.55em;
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, white, var(--accent) 60%);
+  box-shadow: 0 0 0.8rem color-mix(in srgb, var(--accent) 70%, transparent);
+}
+#bullets li:nth-child(-n + 5) { font-size: 1.16em; font-weight: 600; line-height: 1.5; }
+.note { margin-top: 1.6rem; color: var(--faint); }
+#summary footer { display: flex; flex-wrap: wrap; align-items: center; gap: 0.7rem 0.8rem; margin-top: 1.8rem; }
+.source { flex: 1 1 100%; color: var(--faint); font-size: 0.95rem; overflow-wrap: anywhere; }
+
+@media (max-width: 480px) {
+  .actions { gap: 0.6rem; }
+  .actions > * { flex: 1 1 auto; }
+  .actions .quiet { width: 100%; }
+  .main, .quiet { padding-inline: 1.1rem; }
+}
+
+/* Every scroll bar is a thin gold line, without the arrows of Windows. */
+::-webkit-scrollbar { width: 14px; height: 14px; }
+::-webkit-scrollbar-button, ::-webkit-scrollbar-corner { display: none; background: none; }
+::-webkit-scrollbar-track { margin-block: 0.7rem; background: none; }
+::-webkit-scrollbar-thumb {
+  border: 4px solid transparent;
+  border-radius: 9in;
+  background: color-mix(in srgb, var(--accent) 60%, transparent) padding-box;
+}
+::-webkit-scrollbar-thumb:hover { background-color: var(--accent); }
+/* Chrome and Safari would ignore the lines above if they saw these. */
+@supports not selector(::-webkit-scrollbar) {
+  html, .panel, textarea { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--accent) 60%, transparent) transparent; }
+}
+
+/* A phone held sideways, or one with its keyboard open. */
+@container tool (max-height: 500px) {
+  .panel { padding: 1rem 1.25rem; border-radius: 1.2rem; }
+  #ask h2 { font-size: 1.7rem; }
+  .intro { margin: 0.3rem 0 0.8rem; font-size: 1rem; line-height: 1.4; }
+  textarea { min-height: 4.6rem; padding: 0.7rem 0.9rem; }
+  .actions { margin-top: 0.8rem; }
+  .main, .quiet { min-height: 2.9rem; padding-inline: 1.4rem; }
+}
+
+/* ── Without movement or 3D: a normal page over a still galaxy ───────────── */
+
+[data-mode="still"] main {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 41rem);
+  gap: clamp(1.4rem, 4vh, 2.6rem);
+  padding: clamp(1.5rem, 7vh, 4.5rem) clamp(1rem, 5vw, 6rem);
+}
+[data-mode="still"] .title-card { text-align: left; }
+[data-mode="still"] h1 { font-size: min(8.3rem, 17.6vw); }
+[data-mode="still"] .tagline { margin-top: 0.7em; }
+[data-mode="still"] .scroll-hint { display: none; }
+@media (max-aspect-ratio: 1) {
+  /* The bright middle of the galaxy stays free above the title. */
+  [data-mode="still"] main { justify-content: center; padding-top: 25vh; }
+  [data-mode="still"] .title-card { text-align: center; }
+}
+
+/* ── Before the page has started, and with JavaScript switched off ───────── */
+
+html:not([data-mode]) main {
+  min-height: 100vh;
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  gap: 12vh;
+  padding: 14vh 1.5rem 2rem;
+  /* Shown at once without JavaScript (see index.html), or late if it never arrives. */
+  animation: appear 0s 5s both;
+}
+@keyframes appear { from { visibility: hidden; } }
+html:not([data-mode]) h1 { font-size: min(11rem, 17.6vw); }
+html:not([data-mode]) .tagline { margin-top: 0.9em; }
+html:not([data-mode]) .panel { font-size: 1.15rem; }

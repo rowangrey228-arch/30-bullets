@@ -1,0 +1,32 @@
+NASA's Roman Space Telescope delivers its first images
+
+- NASA unveiled seven first views from the Nancy Grace Roman Space Telescope on Monday at the American Geophysical Union Annual Meeting in San Francisco.
+- The Nancy Grace Roman Space Telescope launched on Aug. 30 to explore dark energy, dark matter and other worlds by surveying huge areas rapidly in high resolution.
+- Roman's Coronagraph Instrument successfully canceled out a star's light in space, proving technology that will ultimately let Roman directly image planets around nearby stars.
+- Roman imaged a billion-pixel section of the Carina Nebula Complex in 9 hours, work that NASA says would have taken previous telescopes more than a month.
+- NASA expects Roman's full science operations to begin by Jan. 1, 2027, with data made public to everyone as soon as it is processed.
+- The largest of Roman's first images contains more than 10 billion pixels.
+- NASA Administrator Jared Isaacman said the first images hardly demonstrate the full potential of Roman.
+- Nicky Fox, head of NASA's Science Mission Directorate, called the images the first chapter in a story of unparalleled scientific discovery.
+- Roman's infrared vision sees through dust in the Carina Nebula that blocks optical telescopes.
+- Massive stars in the Carina Nebula have sculpted a bubble called Gum 31 with high-energy radiation.
+- The Carina Nebula image covers about 19,000 square light-years, most of which had never been observed in high resolution.
+- The Large Magellanic Cloud is a dwarf satellite galaxy about a tenth the size of the Milky Way.
+- Roman spent about 28 hours imaging the Large Magellanic Cloud's core with all eight filters, gathering 2.5 terabytes of data and capturing 10 to 15 million stars.
+- Roman's Large Magellanic Cloud image contains several types of variable stars, which offer clues about stellar evolution, planets or cosmic distances.
+- The Coronagraph Instrument's test target, Beta Carinae, is a star 113 light-years away that is far hotter and more massive than the Sun.
+- The Roman team chose Beta Carinae because the star is bright and has no known planets or dusty disk to complicate the test.
+- NASA says the coronagraph technology could help future observatories, such as the Habitable Worlds Observatory concept, search Earth-like planets for signs of life.
+- Fornax A, also called NGC 1316, lies about 65 million light-years away and appears in Roman's image with the spiral galaxy NGC 1317.
+- Shells of stars around Fornax A are remnants of a galaxy merger that began around 3 billion years ago.
+- Roman captured the whole Fornax A scene in one frame in 9 hours, while other telescopes would need over 100 images and more than a month.
+- Abell 3128 is a galaxy cluster with a few hundred members about 800 million light-years away.
+- The Abell 3128 image is the only first image with spectra, which reveal an object's distance and composition.
+- NASA says Roman's mapping of large cosmic structures will let scientists probe dark matter and see how dark energy pushes galaxies apart.
+- Roman's Milky Way core mosaic combines 28 fields of view and contains 300 million stars.
+- Roman's upcoming Galactic Bulge Time-Domain Survey will watch hundreds of millions of stars for flickers revealing planets, isolated black holes and other objects.
+- The Orion Nebula, 1,500 light-years away, is the nearest massive star-forming region to Earth.
+- Roman imaged the Orion Nebula in 10 hours, compared with up to a few weeks for previous telescopes.
+- Roman's Orion Nebula image reveals disks of gas and dust that may form planets around some very young stars.
+- Ground stations in New Mexico, Australia and Japan receive 1.4 terabytes of Roman science data each day.
+- NASA's Goddard Space Flight Center manages Roman with partners including the Jet Propulsion Laboratory, Caltech/IPAC, the Space Telescope Science Institute and BAE Systems.

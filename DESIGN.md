@@ -37,3 +37,38 @@ The site has no final name yet. Use "30 Bullets" for now.
 
 ## Check it
 Take screenshots of all four stages at laptop and phone size. Test that stars move away from the cursor and return. Fix anything that looks flat, blocky, fake or hard to read, and repeat until it looks polished.
+
+## Changes from the owner
+Where these differ from the text above, follow these.
+- The scroll wheel controls the camera like a zoom. Scrolling in dives through the clouds into the galaxy, and keeps flying a little deeper past the stars. Scrolling out pulls back through the galaxy and clouds to the open sky. It must work from anywhere, any number of times, and feel smooth. On phones, use swiping.
+- When the mouse is over a long list of bullets, scroll the list first. Zoom only when the list has reached its end.
+- Stars must fill the whole background and move away from the cursor.
+- I don't like the plain font and colors. Make it look bold and expensive, like a movie title over a real sky and galaxy. No plain white boxes or default buttons.
+- I'm not using YouTube. Remove every mention of videos from the page.
+- Save early versions of the design often, so I can watch it in Vercel.
+
+### The newest changes
+Where these differ from anything earlier, follow these.
+
+THE TITLE
+- Replace the current font and look. The cream letters with orange edges look cartoonish. I want it realistic and professional, like real letters photographed in a real sky.
+- Make the letters clean white.
+- Put a small panel of icy, smoky glass behind the letters. It should look like real frosted glass on a cold day: slightly see-through, with tiny water droplets, soft condensation and a few faint drips. The sky and clouds show through it, blurred.
+- Light the letters and the glass with the same sun as the scene, with soft shadows and reflections, so they look like they are really there.
+- The title must be easy to read on a laptop and a phone.
+
+THE SKY
+- Tone down the sunset. Now it's too strong, with thick bands of pink, orange and yellow. Make it a natural blue sky with only a little warmth near the horizon.
+
+THE CLOUDS
+- Make them look like real clouds seen from a plane, both from above and while flying through them. Now they look like puffy, pink cartoon shapes, and up close they turn blurry and blocky.
+- Add fine wispy edges, detail at every size, soft light passing through thin parts, and darker shaded undersides. Flying through one should feel like passing through mist.
+- Keep them thick and full if they look real. If not, use fewer, better clouds.
+
+THE DIVE
+- Make the trip from the sky to the "Paste something long" box longer. It should take about 3 seconds of steady scrolling with a mouse wheel, and feel smooth the whole way, forward and back.
+- Keep its length easy to change in settings.js.
+
+CHECK IT
+- Compare your screenshots with real photos of clouds from a plane and of frosted glass with condensation. Keep improving until they could pass for photos. Check the title, the middle of the clouds and the galaxy, at laptop and phone size.
+- Keep it smooth on a normal laptop. Save early versions often so I can watch in Vercel, and tell me when it's finished.
